@@ -1,0 +1,90 @@
+# Home-server stack for the Mac mini. Copy .env.example to .env first.
+#   docker compose up -d --build                  # everything except the tunnel
+#   docker compose --profile tunnel up -d         # + Cloudflare Tunnel (public HTTPS)
+#   docker compose logs -f api worker
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-together}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-together}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # Only reachable from the other containers (and localhost for psql).
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-together} -d ${POSTGRES_DB:-together}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    build: .
+    entrypoint: ["/app/migrate", "up"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-together}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-together}?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: .
+    entrypoint: ["/app/api"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-together}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-together}?sslmode=disable
+      API_ADDR: ":8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build: .
+    entrypoint: ["/app/worker", "run"]
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-together}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-together}?sslmode=disable
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  # Anki's sync server: keeps each person's collection in sync between devices.
+  # Accounts are SYNC_USER1, SYNC_USER2, ... in .env (user:password).
+  anki-sync:
+    build:
+      context: deploy/anki-sync
+      args:
+        ANKI_VERSION: ${ANKI_VERSION:-26.05}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SYNC_BASE: /data
+      SYNC_PORT: "8080"
+    volumes:
+      - anki-sync:/data
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  # Public HTTPS without opening router ports. In the Cloudflare dashboard, give the
+  # tunnel two public hostnames: API_DOMAIN → http://api:8080, SYNC_DOMAIN → http://anki-sync:8080.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunnel]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on: [api, anki-sync]
+
+volumes:
+  pgdata:
+  anki-sync:
