@@ -58,4 +58,18 @@ func (cfg *apiCfg) RegisterRoutes(mux *http.ServeMux) {
 		authed("GET /v1/group-decks/{deckID}/hard-words", cfg.HandleHardWords)
 		authed("GET /v1/group-decks/{deckID}/members/{userID}/struggling", cfg.HandleMemberStruggles)
 	}
+
+	// ── Accountability + push (Phase 4) ───────────────────────────────────────
+	if cfg.Accountability != nil {
+		authed("GET /v1/me/notifications", cfg.HandleGetNotificationPrefs)
+		authed("PATCH /v1/me/notifications", cfg.HandleUpdateNotificationPrefs)
+		authed("PUT /v1/me/devices", cfg.HandleRegisterDevice)
+		authed("DELETE /v1/me/devices/{token}", cfg.HandleUnregisterDevice)
+		authed("GET /v1/groups/{id}/summary", cfg.HandleGroupSummary)
+		authed("PUT /v1/groups/{id}/goal", cfg.HandleSetGoal)
+		authed("GET /v1/groups/{id}/feed", cfg.HandleFeed)
+		authed("GET /v1/groups/{id}/recap", cfg.HandleLatestRecap)
+		authed("POST /v1/groups/{id}/members/{userID}/nudge", cfg.HandleNudge)
+		authed("POST /v1/groups/{id}/members/{userID}/cheer", cfg.HandleCheer)
+	}
 }

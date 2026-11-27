@@ -42,7 +42,7 @@ func (q *Queries) CountGroupMembers(ctx context.Context, groupID uuid.UUID) (int
 const createGroup = `-- name: CreateGroup :one
 INSERT INTO groups (name, emoji, owner_id, invite_code, timezone)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at
+RETURNING id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at, weekly_goal_reviews
 `
 
 type CreateGroupParams struct {
@@ -71,6 +71,7 @@ func (q *Queries) CreateGroup(ctx context.Context, arg CreateGroupParams) (Group
 		&i.Timezone,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WeeklyGoalReviews,
 	)
 	return i, err
 }
@@ -85,7 +86,7 @@ func (q *Queries) DeleteGroup(ctx context.Context, id uuid.UUID) error {
 }
 
 const getGroup = `-- name: GetGroup :one
-SELECT id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at FROM groups WHERE id = $1
+SELECT id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at, weekly_goal_reviews FROM groups WHERE id = $1
 `
 
 func (q *Queries) GetGroup(ctx context.Context, id uuid.UUID) (Group, error) {
@@ -100,12 +101,13 @@ func (q *Queries) GetGroup(ctx context.Context, id uuid.UUID) (Group, error) {
 		&i.Timezone,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WeeklyGoalReviews,
 	)
 	return i, err
 }
 
 const getGroupByInviteCode = `-- name: GetGroupByInviteCode :one
-SELECT id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at FROM groups WHERE invite_code = $1
+SELECT id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at, weekly_goal_reviews FROM groups WHERE invite_code = $1
 `
 
 func (q *Queries) GetGroupByInviteCode(ctx context.Context, inviteCode string) (Group, error) {
@@ -120,6 +122,7 @@ func (q *Queries) GetGroupByInviteCode(ctx context.Context, inviteCode string) (
 		&i.Timezone,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WeeklyGoalReviews,
 	)
 	return i, err
 }
@@ -192,7 +195,7 @@ func (q *Queries) ListGroupMembers(ctx context.Context, groupID uuid.UUID) ([]Li
 }
 
 const listUserGroups = `-- name: ListUserGroups :many
-SELECT g.id, g.name, g.emoji, g.owner_id, g.invite_code, g.timezone, g.created_at, g.updated_at, m.role,
+SELECT g.id, g.name, g.emoji, g.owner_id, g.invite_code, g.timezone, g.created_at, g.updated_at, g.weekly_goal_reviews, m.role,
        (SELECT count(*) FROM group_members x WHERE x.group_id = g.id)::int AS member_count
 FROM groups g
 JOIN group_members m ON m.group_id = g.id AND m.user_id = $1
@@ -200,16 +203,17 @@ ORDER BY g.created_at
 `
 
 type ListUserGroupsRow struct {
-	ID          uuid.UUID `json:"id"`
-	Name        string    `json:"name"`
-	Emoji       string    `json:"emoji"`
-	OwnerID     uuid.UUID `json:"owner_id"`
-	InviteCode  string    `json:"invite_code"`
-	Timezone    string    `json:"timezone"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
-	Role        string    `json:"role"`
-	MemberCount int32     `json:"member_count"`
+	ID                uuid.UUID `json:"id"`
+	Name              string    `json:"name"`
+	Emoji             string    `json:"emoji"`
+	OwnerID           uuid.UUID `json:"owner_id"`
+	InviteCode        string    `json:"invite_code"`
+	Timezone          string    `json:"timezone"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	WeeklyGoalReviews *int32    `json:"weekly_goal_reviews"`
+	Role              string    `json:"role"`
+	MemberCount       int32     `json:"member_count"`
 }
 
 func (q *Queries) ListUserGroups(ctx context.Context, userID uuid.UUID) ([]ListUserGroupsRow, error) {
@@ -230,6 +234,7 @@ func (q *Queries) ListUserGroups(ctx context.Context, userID uuid.UUID) ([]ListU
 			&i.Timezone,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WeeklyGoalReviews,
 			&i.Role,
 			&i.MemberCount,
 		); err != nil {
@@ -264,7 +269,7 @@ func (q *Queries) NextOwnerCandidate(ctx context.Context, arg NextOwnerCandidate
 }
 
 const ownedGroups = `-- name: OwnedGroups :many
-SELECT id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at FROM groups WHERE owner_id = $1 FOR UPDATE
+SELECT id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at, weekly_goal_reviews FROM groups WHERE owner_id = $1 FOR UPDATE
 `
 
 func (q *Queries) OwnedGroups(ctx context.Context, ownerID uuid.UUID) ([]Group, error) {
@@ -285,6 +290,7 @@ func (q *Queries) OwnedGroups(ctx context.Context, ownerID uuid.UUID) ([]Group, 
 			&i.Timezone,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WeeklyGoalReviews,
 		); err != nil {
 			return nil, err
 		}
@@ -314,7 +320,7 @@ func (q *Queries) RemoveGroupMember(ctx context.Context, arg RemoveGroupMemberPa
 }
 
 const setGroupInviteCode = `-- name: SetGroupInviteCode :one
-UPDATE groups SET invite_code = $2 WHERE id = $1 RETURNING id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at
+UPDATE groups SET invite_code = $2 WHERE id = $1 RETURNING id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at, weekly_goal_reviews
 `
 
 type SetGroupInviteCodeParams struct {
@@ -334,6 +340,7 @@ func (q *Queries) SetGroupInviteCode(ctx context.Context, arg SetGroupInviteCode
 		&i.Timezone,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WeeklyGoalReviews,
 	)
 	return i, err
 }
@@ -372,7 +379,7 @@ UPDATE groups SET
     name  = COALESCE($1, name),
     emoji = COALESCE($2, emoji)
 WHERE id = $3
-RETURNING id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at
+RETURNING id, name, emoji, owner_id, invite_code, timezone, created_at, updated_at, weekly_goal_reviews
 `
 
 type UpdateGroupParams struct {
@@ -393,6 +400,7 @@ func (q *Queries) UpdateGroup(ctx context.Context, arg UpdateGroupParams) (Group
 		&i.Timezone,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WeeklyGoalReviews,
 	)
 	return i, err
 }

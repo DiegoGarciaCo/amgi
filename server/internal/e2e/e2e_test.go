@@ -19,16 +19,14 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/DiegoGarciaCo/amgi/server/internal/accounts"
+	"github.com/DiegoGarciaCo/amgi/server/internal/app"
 	"github.com/DiegoGarciaCo/amgi/server/internal/auth"
 	"github.com/DiegoGarciaCo/amgi/server/internal/auth/appletest"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
-	"github.com/DiegoGarciaCo/amgi/server/internal/decks"
-	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
-	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
-	"github.com/DiegoGarciaCo/amgi/server/internal/stats"
+	"github.com/DiegoGarciaCo/amgi/server/internal/push"
+	"github.com/DiegoGarciaCo/amgi/server/internal/push/pushtest"
 	schema "github.com/DiegoGarciaCo/amgi/server/sql"
 )
 
@@ -82,10 +80,12 @@ type apiServer struct {
 	t *testing.T
 }
 
-// world is every service the API is built from, like cmd/api wires them.
+// world is every service the API is built from, wired exactly like cmd/api.
 type world struct {
 	opt   handlers.Options
+	svc   *app.Services
 	apple *appletest.Fake
+	push  *pushtest.Fake
 }
 
 func newWorld(t *testing.T) *world {
@@ -93,18 +93,19 @@ func newWorld(t *testing.T) *world {
 	fake := appletest.New(t)
 	keys := httptest.NewServer(fake)
 	t.Cleanup(keys.Close)
-	log := quietLog()
-	grp := groups.New(pool, log)
-	acct := &accounts.Service{
-		Pool: pool, DB: database.New(pool), Groups: grp, Log: log,
-		Apple: auth.NewAppleVerifier([]string{testBundleID}, keys.URL),
-		DevOK: true,
+	apns := pushtest.New(t)
+	client, err := push.NewClient(apns.Config)
+	if err != nil {
+		t.Fatal(err)
 	}
-	rev := reviews.New(pool, log)
-	rev.Hooks = append(rev.Hooks, decks.CardHook)
-	st := stats.New(pool, grp)
-	dk := decks.New(pool, grp, t.TempDir(), 1<<20, log)
-	return &world{opt: handlers.Options{Accounts: acct, Groups: grp, Reviews: rev, Stats: st, Decks: dk}, apple: fake}
+	svc := app.New(pool, quietLog(), app.Deps{
+		Apple:        auth.NewAppleVerifier([]string{testBundleID}, keys.URL),
+		Push:         client,
+		DevOK:        true,
+		DecksDir:     t.TempDir(),
+		DeckMaxBytes: 1 << 20,
+	})
+	return &world{opt: svc.Options(), svc: svc, apple: fake, push: apns}
 }
 
 const testBundleID = "com.example.together"

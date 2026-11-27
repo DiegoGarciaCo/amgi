@@ -5,20 +5,42 @@
 package database
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
 )
 
+type Device struct {
+	ID          uuid.UUID `json:"id"`
+	UserID      uuid.UUID `json:"user_id"`
+	Token       string    `json:"token"`
+	Environment string    `json:"environment"`
+	CreatedAt   time.Time `json:"created_at"`
+	LastSeenAt  time.Time `json:"last_seen_at"`
+}
+
 type Group struct {
-	ID         uuid.UUID `json:"id"`
-	Name       string    `json:"name"`
-	Emoji      string    `json:"emoji"`
-	OwnerID    uuid.UUID `json:"owner_id"`
-	InviteCode string    `json:"invite_code"`
-	Timezone   string    `json:"timezone"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID                uuid.UUID `json:"id"`
+	Name              string    `json:"name"`
+	Emoji             string    `json:"emoji"`
+	OwnerID           uuid.UUID `json:"owner_id"`
+	InviteCode        string    `json:"invite_code"`
+	Timezone          string    `json:"timezone"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+	WeeklyGoalReviews *int32    `json:"weekly_goal_reviews"`
+}
+
+type GroupActivity struct {
+	ID        int64           `json:"id"`
+	GroupID   uuid.UUID       `json:"group_id"`
+	ActorID   *uuid.UUID      `json:"actor_id"`
+	TargetID  *uuid.UUID      `json:"target_id"`
+	Kind      string          `json:"kind"`
+	Data      json.RawMessage `json:"data"`
+	DedupeKey *string         `json:"dedupe_key"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
 type GroupDeck struct {
@@ -50,6 +72,29 @@ type GroupMember struct {
 	JoinedAt time.Time `json:"joined_at"`
 }
 
+type GroupRecap struct {
+	GroupID   uuid.UUID       `json:"group_id"`
+	WeekStart time.Time       `json:"week_start"`
+	Data      json.RawMessage `json:"data"`
+	CreatedAt time.Time       `json:"created_at"`
+}
+
+type Notification struct {
+	ID        int64           `json:"id"`
+	UserID    uuid.UUID       `json:"user_id"`
+	Kind      string          `json:"kind"`
+	Title     string          `json:"title"`
+	Body      string          `json:"body"`
+	Data      json.RawMessage `json:"data"`
+	DedupeKey *string         `json:"dedupe_key"`
+	SendAfter time.Time       `json:"send_after"`
+	Status    string          `json:"status"`
+	Attempts  int32           `json:"attempts"`
+	LastError *string         `json:"last_error"`
+	CreatedAt time.Time       `json:"created_at"`
+	SentAt    *time.Time      `json:"sent_at"`
+}
+
 type ReviewEvent struct {
 	ID           int64     `json:"id"`
 	UserID       uuid.UUID `json:"user_id"`
@@ -77,16 +122,24 @@ type Session struct {
 }
 
 type User struct {
-	ID              uuid.UUID `json:"id"`
-	AppleSub        *string   `json:"apple_sub"`
-	DevKey          *string   `json:"dev_key"`
-	DisplayName     string    `json:"display_name"`
-	Emoji           string    `json:"emoji"`
-	Timezone        string    `json:"timezone"`
-	DayRolloverHour int16     `json:"day_rollover_hour"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
-	ShareStruggles  bool      `json:"share_struggles"`
+	ID               uuid.UUID `json:"id"`
+	AppleSub         *string   `json:"apple_sub"`
+	DevKey           *string   `json:"dev_key"`
+	DisplayName      string    `json:"display_name"`
+	Emoji            string    `json:"emoji"`
+	Timezone         string    `json:"timezone"`
+	DayRolloverHour  int16     `json:"day_rollover_hour"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+	ShareStruggles   bool      `json:"share_struggles"`
+	RemindersEnabled bool      `json:"reminders_enabled"`
+	ReminderMinute   int16     `json:"reminder_minute"`
+	QuietStartMinute int16     `json:"quiet_start_minute"`
+	QuietEndMinute   int16     `json:"quiet_end_minute"`
+	NotifyNudges     bool      `json:"notify_nudges"`
+	NotifyCheers     bool      `json:"notify_cheers"`
+	NotifyGroup      bool      `json:"notify_group"`
+	NotifyRecap      bool      `json:"notify_recap"`
 }
 
 type UserCard struct {
