@@ -17,13 +17,14 @@ type meView struct {
 	Emoji           string    `json:"emoji"`
 	Timezone        string    `json:"timezone"`
 	DayRolloverHour int16     `json:"day_rollover_hour"`
+	ShareStruggles  bool      `json:"share_struggles"`
 	CreatedAt       time.Time `json:"created_at"`
 }
 
 func toMeView(u database.User) meView {
 	return meView{
 		ID: u.ID, DisplayName: u.DisplayName, Emoji: u.Emoji, Timezone: u.Timezone,
-		DayRolloverHour: u.DayRolloverHour, CreatedAt: u.CreatedAt,
+		DayRolloverHour: u.DayRolloverHour, ShareStruggles: u.ShareStruggles, CreatedAt: u.CreatedAt,
 	}
 }
 

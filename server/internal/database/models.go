@@ -21,6 +21,28 @@ type Group struct {
 	UpdatedAt  time.Time `json:"updated_at"`
 }
 
+type GroupDeck struct {
+	ID            uuid.UUID  `json:"id"`
+	GroupID       uuid.UUID  `json:"group_id"`
+	Name          string     `json:"name"`
+	Description   string     `json:"description"`
+	CreatedBy     *uuid.UUID `json:"created_by"`
+	NoteCount     int32      `json:"note_count"`
+	CardCount     int32      `json:"card_count"`
+	PackageSize   *int64     `json:"package_size"`
+	PackageSha256 *string    `json:"package_sha256"`
+	Version       int32      `json:"version"`
+	CreatedAt     time.Time  `json:"created_at"`
+	UpdatedAt     time.Time  `json:"updated_at"`
+}
+
+type GroupDeckNote struct {
+	GroupDeckID uuid.UUID `json:"group_deck_id"`
+	NoteGuid    string    `json:"note_guid"`
+	Label       string    `json:"label"`
+	CardCount   int16     `json:"card_count"`
+}
+
 type GroupMember struct {
 	GroupID  uuid.UUID `json:"group_id"`
 	UserID   uuid.UUID `json:"user_id"`
@@ -64,6 +86,19 @@ type User struct {
 	DayRolloverHour int16     `json:"day_rollover_hour"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+	ShareStruggles  bool      `json:"share_struggles"`
+}
+
+type UserCard struct {
+	UserID         uuid.UUID `json:"user_id"`
+	NoteGuid       string    `json:"note_guid"`
+	CardOrd        int16     `json:"card_ord"`
+	Reviews        int32     `json:"reviews"`
+	Agains         int32     `json:"agains"`
+	Lapses         int32     `json:"lapses"`
+	LastRating     int16     `json:"last_rating"`
+	IntervalDays   int32     `json:"interval_days"`
+	LastReviewedAt time.Time `json:"last_reviewed_at"`
 }
 
 type UserDay struct {

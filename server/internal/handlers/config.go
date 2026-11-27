@@ -11,6 +11,7 @@ import (
 
 	"github.com/DiegoGarciaCo/amgi/server/internal/accounts"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
+	"github.com/DiegoGarciaCo/amgi/server/internal/decks"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
 	"github.com/DiegoGarciaCo/amgi/server/internal/stats"
@@ -28,6 +29,9 @@ type Options struct {
 	// Phase 2: review uploads, personal stats, leaderboards.
 	Reviews *reviews.Service
 	Stats   *stats.Service
+
+	// Phase 3: shared group decks.
+	Decks *decks.Service
 }
 
 // apiCfg is the dependency container every handler and middleware hangs off.
@@ -38,6 +42,7 @@ type apiCfg struct {
 	Groups   *groups.Service
 	Reviews  *reviews.Service
 	Stats    *stats.Service
+	Decks    *decks.Service
 
 	log *slog.Logger
 }
@@ -54,6 +59,7 @@ func New(pool *pgxpool.Pool, db *database.Queries, log *slog.Logger, opt Options
 		Groups:   opt.Groups,
 		Reviews:  opt.Reviews,
 		Stats:    opt.Stats,
+		Decks:    opt.Decks,
 		log:      log,
 	}
 }

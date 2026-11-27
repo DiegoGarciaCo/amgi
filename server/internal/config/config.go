@@ -23,6 +23,10 @@ type Config struct {
 	AppleBundleIDs []string // identity-token audiences; the app's bundle ID
 	AppleKeysURL   string
 	AuthDevEnabled bool // POST /v1/auth/dev: simulator and local testing only
+
+	// Shared decks (Phase 3)
+	DecksDir     string
+	DeckMaxBytes int64
 }
 
 // LoadDotEnv loads .env from the working directory when present. Variables
@@ -47,7 +51,13 @@ func Load() (Config, error) {
 		AppleBundleIDs: splitList(getenv("APPLE_BUNDLE_IDS", "com.diegogarciaco.together.app")),
 		AppleKeysURL:   os.Getenv("APPLE_KEYS_URL"),
 		AuthDevEnabled: getBool("AUTH_DEV_ENABLED", false),
+		DecksDir:       getenv("DECKS_DIR", "./data/decks"),
 	}
+	mb, err := getInt("DECK_MAX_MB", 512)
+	if err != nil {
+		return c, err
+	}
+	c.DeckMaxBytes = int64(mb) << 20
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")
 	}
@@ -105,7 +115,4 @@ func getBool(k string, def bool) bool {
 	return def
 }
 
-var (
-	_ = getInt
-	_ = getDuration
-)
+var _ = getDuration

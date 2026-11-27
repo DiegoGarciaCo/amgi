@@ -32,3 +32,9 @@ func As(err error) (*Error, bool) {
 	ok := errors.As(err, &e)
 	return e, ok
 }
+
+// Is404 reports whether err is a NotFound error.
+func Is404(err error) bool {
+	e, ok := As(err)
+	return ok && e.Status == http.StatusNotFound
+}

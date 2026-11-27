@@ -49,7 +49,7 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (S
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at
+RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles
 `
 
 type CreateUserParams struct {
@@ -81,6 +81,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.DayRolloverHour,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShareStruggles,
 	)
 	return i, err
 }
@@ -116,7 +117,7 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) error {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at FROM users WHERE id = $1
+SELECT id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -132,12 +133,13 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.DayRolloverHour,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShareStruggles,
 	)
 	return i, err
 }
 
 const getUserByAppleSub = `-- name: GetUserByAppleSub :one
-SELECT id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at FROM users WHERE apple_sub = $1
+SELECT id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles FROM users WHERE apple_sub = $1
 `
 
 func (q *Queries) GetUserByAppleSub(ctx context.Context, appleSub *string) (User, error) {
@@ -153,12 +155,13 @@ func (q *Queries) GetUserByAppleSub(ctx context.Context, appleSub *string) (User
 		&i.DayRolloverHour,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShareStruggles,
 	)
 	return i, err
 }
 
 const getUserByDevKey = `-- name: GetUserByDevKey :one
-SELECT id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at FROM users WHERE dev_key = $1
+SELECT id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles FROM users WHERE dev_key = $1
 `
 
 func (q *Queries) GetUserByDevKey(ctx context.Context, devKey *string) (User, error) {
@@ -174,12 +177,13 @@ func (q *Queries) GetUserByDevKey(ctx context.Context, devKey *string) (User, er
 		&i.DayRolloverHour,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShareStruggles,
 	)
 	return i, err
 }
 
 const sessionUser = `-- name: SessionUser :one
-SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at FROM sessions s
+SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles FROM sessions s
 JOIN users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
 `
@@ -197,6 +201,7 @@ func (q *Queries) SessionUser(ctx context.Context, tokenHash []byte) (User, erro
 		&i.DayRolloverHour,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShareStruggles,
 	)
 	return i, err
 }
@@ -224,7 +229,7 @@ UPDATE users SET
     timezone          = COALESCE($3, timezone),
     day_rollover_hour = COALESCE($4, day_rollover_hour)
 WHERE id = $5
-RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at
+RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles
 `
 
 type UpdateUserParams struct {
@@ -255,6 +260,7 @@ func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) (User, e
 		&i.DayRolloverHour,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ShareStruggles,
 	)
 	return i, err
 }
