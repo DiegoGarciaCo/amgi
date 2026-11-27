@@ -16,6 +16,9 @@ import RootFeature
 /// every other feature module drop from `public` to `package`.
 @main
 struct AnkiAppApp: App {
+    // Study groups: push token registration and outbox flush on background.
+    @UIApplicationDelegateAdaptor(TogetherAppDelegate.self) private var togetherDelegate
+
     init() {
         AmgiRoot.bootstrap()
         // Refreshes the deck list Siri offers for "Study <deck> in Amgi".
