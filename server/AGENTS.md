@@ -60,3 +60,22 @@ make test-integration        # TEST_DATABASE_URL must point at a throwaway DB
 - Routes: `POST /v1/auth/{apple,dev,signout}`, `GET|PATCH|DELETE /v1/me`,
   `GET|POST /v1/groups`, `POST /v1/groups/join`, `GET|PATCH|DELETE /v1/groups/{id}`,
   `POST /v1/groups/{id}/{leave,invite/rotate}`, `DELETE /v1/groups/{id}/members/{userID}`.
+
+## Phase 2 notes (reviews + leaderboards, branch `together-phase-2`)
+
+- Schema `00003_reviews.sql`: `review_events` (unique `(user_id, client_id)` → uploads are
+  idempotent; undo deletes by client_id), `user_days` (per-person daily totals, rebuilt
+  from events for every touched day, plus `remaining_due` reported by the phone).
+- `InsertReviewEvents` takes the batch as JSON (`jsonb_to_recordset`): sqlc can't type
+  multi-array `unnest`. Keep `reviews.dbEvent` and the column list in step.
+- `internal/days`: study-day math (rollover), week (Monday) / month starts, streaks.
+- `internal/reviews`: `Ingest` validates (rating 1-4, kind, local_day within ±2 days of
+  reviewed_at, not in the future, ≤500 per batch, duration clamped to 5 min), rebuilds
+  `user_days`, then runs `Hooks` inside the transaction with before/after days and the
+  touched cards (Phase 3 card state and Phase 4 activity hang off this).
+- "Cleared" = phone reported `remaining_due = 0` and the person reviewed that day.
+- `internal/stats`: `Me` (today, streaks, history) and `Leaderboard` (period week|month|all
+  in the group's calendar; metric consistency (default: days cleared → days studied →
+  reviews) | reviews | time | streak | retention; ties share a rank). Retention needs
+  ≥10 review-queue answers. Each member's "today" is their own study day.
+- Routes: `POST /v1/reviews`, `GET /v1/me/stats?days=`, `GET /v1/groups/{id}/leaderboard`.

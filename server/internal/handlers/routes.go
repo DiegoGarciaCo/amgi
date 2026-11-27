@@ -37,4 +37,11 @@ func (cfg *apiCfg) RegisterRoutes(mux *http.ServeMux) {
 	authed("POST /v1/groups/{id}/leave", cfg.HandleLeaveGroup)
 	authed("POST /v1/groups/{id}/invite/rotate", cfg.HandleRotateInvite)
 	authed("DELETE /v1/groups/{id}/members/{userID}", cfg.HandleRemoveMember)
+
+	// ── Reviews + leaderboards (Phase 2) ──────────────────────────────────────
+	if cfg.Reviews != nil && cfg.Stats != nil {
+		authed("POST /v1/reviews", cfg.HandleUploadReviews)
+		authed("GET /v1/me/stats", cfg.HandleMyStats)
+		authed("GET /v1/groups/{id}/leaderboard", cfg.HandleLeaderboard)
+	}
 }

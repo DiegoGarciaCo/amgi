@@ -12,6 +12,8 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/accounts"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
+	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
+	"github.com/DiegoGarciaCo/amgi/server/internal/stats"
 )
 
 // maxBody caps every JSON request body.
@@ -22,6 +24,10 @@ const maxBody = 1 << 20
 type Options struct {
 	Accounts *accounts.Service
 	Groups   *groups.Service
+
+	// Phase 2: review uploads, personal stats, leaderboards.
+	Reviews *reviews.Service
+	Stats   *stats.Service
 }
 
 // apiCfg is the dependency container every handler and middleware hangs off.
@@ -30,6 +36,8 @@ type apiCfg struct {
 	DB       *database.Queries
 	Accounts *accounts.Service
 	Groups   *groups.Service
+	Reviews  *reviews.Service
+	Stats    *stats.Service
 
 	log *slog.Logger
 }
@@ -44,6 +52,8 @@ func New(pool *pgxpool.Pool, db *database.Queries, log *slog.Logger, opt Options
 		DB:       db,
 		Accounts: opt.Accounts,
 		Groups:   opt.Groups,
+		Reviews:  opt.Reviews,
+		Stats:    opt.Stats,
 		log:      log,
 	}
 }
