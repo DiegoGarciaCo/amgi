@@ -19,8 +19,12 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/DiegoGarciaCo/amgi/server/internal/accounts"
+	"github.com/DiegoGarciaCo/amgi/server/internal/auth"
+	"github.com/DiegoGarciaCo/amgi/server/internal/auth/appletest"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
+	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
 	schema "github.com/DiegoGarciaCo/amgi/server/sql"
 )
@@ -73,6 +77,52 @@ func quietLog() *slog.Logger {
 type apiServer struct {
 	*httptest.Server
 	t *testing.T
+}
+
+// world is every service the API is built from, like cmd/api wires them.
+type world struct {
+	opt   handlers.Options
+	apple *appletest.Fake
+}
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+	fake := appletest.New(t)
+	keys := httptest.NewServer(fake)
+	t.Cleanup(keys.Close)
+	log := quietLog()
+	grp := groups.New(pool, log)
+	acct := &accounts.Service{
+		Pool: pool, DB: database.New(pool), Groups: grp, Log: log,
+		Apple: auth.NewAppleVerifier([]string{testBundleID}, keys.URL),
+		DevOK: true,
+	}
+	return &world{opt: handlers.Options{Accounts: acct, Groups: grp}, apple: fake}
+}
+
+const testBundleID = "com.example.together"
+
+// reset empties every table between tests.
+func reset(t *testing.T) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), `TRUNCATE users, groups CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// signIn creates (or reuses) a dev-key account and returns its token and id.
+func (s *apiServer) signIn(key, name string) (string, string) {
+	s.t.Helper()
+	var out struct {
+		Token string `json:"token"`
+		User  struct {
+			ID string `json:"id"`
+		} `json:"user"`
+	}
+	s.must(200, "POST", "/v1/auth/dev", "", map[string]any{
+		"dev_key": key, "display_name": name, "timezone": "America/Chicago",
+	}, &out)
+	return out.Token, out.User.ID
 }
 
 func newAPI(t *testing.T, opt handlers.Options) *apiServer {

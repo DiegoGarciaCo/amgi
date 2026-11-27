@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/DiegoGarciaCo/amgi/server/internal/config"
+	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
 )
 
@@ -72,8 +73,13 @@ func loop(ctx context.Context, log *slog.Logger, name string, every time.Duratio
 
 func runLoops(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool, cfg config.Config) error {
 	log.Info("worker started")
-	go loop(ctx, log, "heartbeat", time.Minute, func(ctx context.Context) error {
-		return pool.Ping(ctx)
+	db := database.New(pool)
+	go loop(ctx, log, "sessions", time.Hour, func(ctx context.Context) error {
+		n, err := db.DeleteExpiredSessions(ctx)
+		if n > 0 {
+			log.Info("expired sessions removed", "count", n)
+		}
+		return err
 	})
 	<-ctx.Done()
 	log.Info("worker stopping")

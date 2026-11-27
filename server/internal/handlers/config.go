@@ -9,7 +9,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/DiegoGarciaCo/amgi/server/internal/accounts"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
+	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 )
 
 // maxBody caps every JSON request body.
@@ -17,12 +19,17 @@ const maxBody = 1 << 20
 
 // Options carries the services the HTTP layer needs. nil values disable the
 // corresponding routes.
-type Options struct{}
+type Options struct {
+	Accounts *accounts.Service
+	Groups   *groups.Service
+}
 
 // apiCfg is the dependency container every handler and middleware hangs off.
 type apiCfg struct {
-	Pool *pgxpool.Pool
-	DB   *database.Queries
+	Pool     *pgxpool.Pool
+	DB       *database.Queries
+	Accounts *accounts.Service
+	Groups   *groups.Service
 
 	log *slog.Logger
 }
@@ -33,8 +40,10 @@ func New(pool *pgxpool.Pool, db *database.Queries, log *slog.Logger, opt Options
 		log = slog.Default()
 	}
 	return &apiCfg{
-		Pool: pool,
-		DB:   db,
-		log:  log,
+		Pool:     pool,
+		DB:       db,
+		Accounts: opt.Accounts,
+		Groups:   opt.Groups,
+		log:      log,
 	}
 }
