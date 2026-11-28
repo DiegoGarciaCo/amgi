@@ -115,7 +115,7 @@ struct TogetherSignInView: View {
                 .frame(height: 48)
                 .disabled(busy || serverURL.isEmpty)
             } footer: {
-                Text("Your decks stay on your phone. Groups only see study stats, and the words you're struggling with in shared decks (you can turn that off).")
+                Text("Your decks stay on your phone. Groups see your study stats only. Sharing which words you know and miss is off until you turn it on.")
             }
             #if DEBUG
             Section("Simulator sign-in (server needs AUTH_DEV_ENABLED)") {

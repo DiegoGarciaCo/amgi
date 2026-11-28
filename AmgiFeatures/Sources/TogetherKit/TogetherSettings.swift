@@ -47,6 +47,28 @@ package enum TogetherSettings {
 
     package static var isSignedIn: Bool { token != nil }
 
+    private static let autoUpdateKey = "together.autoUpdateDecks"
+    private static let linksKey = "together.deckLinks"
+
+    /// Import new versions of group decks automatically when the Groups tab opens.
+    package static var autoUpdateDecks: Bool {
+        get { UserDefaults.standard.bool(forKey: autoUpdateKey) }
+        set { UserDefaults.standard.set(newValue, forKey: autoUpdateKey) }
+    }
+
+    /// Group decks this phone shared, mapped to the local deck they came from,
+    /// so "Publish update" can re-export the same deck.
+    package static func localDeck(for groupDeck: UUID) -> Int64? {
+        (UserDefaults.standard.dictionary(forKey: linksKey) as? [String: Int64])?[groupDeck.uuidString]
+            ?? (UserDefaults.standard.dictionary(forKey: linksKey)?[groupDeck.uuidString] as? NSNumber)?.int64Value
+    }
+
+    package static func setLocalDeck(_ local: Int64, for groupDeck: UUID) {
+        var links = UserDefaults.standard.dictionary(forKey: linksKey) ?? [:]
+        links[groupDeck.uuidString] = NSNumber(value: local)
+        UserDefaults.standard.set(links, forKey: linksKey)
+    }
+
     package static var token: String? {
         get {
             var query = baseQuery
