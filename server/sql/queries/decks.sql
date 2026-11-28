@@ -3,14 +3,15 @@ DELETE FROM user_cards WHERE user_id = @user_id AND note_guid = ANY(@guids::text
 
 -- name: RebuildUserCards :exec
 -- Card state for the given notes, from that person's events (latest answer wins).
-INSERT INTO user_cards (user_id, note_guid, card_ord, reviews, agains, lapses, last_rating, interval_days, last_reviewed_at)
+INSERT INTO user_cards (user_id, note_guid, card_ord, reviews, agains, lapses, last_rating, interval_days, last_reviewed_at, first_reviewed_at)
 SELECT e.user_id, e.note_guid, e.card_ord,
        count(*)::int,
        count(*) FILTER (WHERE e.rating = 1)::int,
        count(*) FILTER (WHERE e.rating = 1 AND e.kind = 'review')::int,
        (array_agg(e.rating ORDER BY e.reviewed_at DESC, e.id DESC))[1]::smallint,
        (array_agg(e.interval_days ORDER BY e.reviewed_at DESC, e.id DESC))[1]::int,
-       max(e.reviewed_at)::timestamptz
+       max(e.reviewed_at)::timestamptz,
+       min(e.reviewed_at)::timestamptz
 FROM review_events e
 WHERE e.user_id = @user_id AND e.note_guid = ANY(@guids::text[])
 GROUP BY e.user_id, e.note_guid, e.card_ord;
@@ -27,7 +28,9 @@ SELECT * FROM group_decks WHERE id = $1;
 SELECT d.*,
        (SELECT count(*) FROM user_cards uc
         JOIN group_deck_notes n ON n.group_deck_id = d.id AND n.note_guid = uc.note_guid
-        WHERE uc.user_id = @user_id)::int AS my_seen_cards
+        WHERE uc.user_id = @user_id)::int AS my_seen_cards,
+       COALESCE((SELECT i.version FROM group_deck_installs i
+        WHERE i.group_deck_id = d.id AND i.user_id = @user_id), 0)::int AS my_installed_version
 FROM group_decks d
 WHERE d.group_id = @group_id
 ORDER BY d.created_at;
@@ -116,13 +119,47 @@ ORDER BY r.agains DESC, lapses DESC;
 
 -- name: StrongMembers :many
 -- Members who know these words well (every card of the note at 21+ days): the
--- people to ask for a memory trick.
+-- people to ask for a memory trick. Word-level sharing is opt-in, so only
+-- people who share are listed.
 SELECT uc.user_id, uc.note_guid
 FROM user_cards uc
 JOIN group_members m ON m.group_id = @group_id AND m.user_id = uc.user_id
+JOIN users u ON u.id = uc.user_id AND u.share_struggles
 WHERE uc.note_guid = ANY(@guids::text[])
 GROUP BY uc.user_id, uc.note_guid
 HAVING min(uc.interval_days) >= 21;
 
 -- name: SetShareStruggles :one
 UPDATE users SET share_struggles = $2 WHERE id = $1 RETURNING *;
+
+-- name: DeckPace :many
+-- Per member: cards seen in this deck, and how many of those were first seen since @since.
+SELECT m.user_id,
+       count(uc.note_guid)::int AS seen,
+       count(uc.note_guid) FILTER (WHERE uc.first_reviewed_at >= @since)::int AS new_since
+FROM group_members m
+LEFT JOIN (user_cards uc JOIN group_deck_notes n ON n.group_deck_id = @group_deck_id AND n.note_guid = uc.note_guid)
+       ON uc.user_id = m.user_id
+WHERE m.group_id = @group_id
+GROUP BY m.user_id;
+
+-- name: SetDeckTarget :one
+UPDATE group_decks SET target_date = sqlc.narg(target_date) WHERE id = @id RETURNING *;
+
+-- name: UpsertInstall :exec
+INSERT INTO group_deck_installs (group_deck_id, user_id, version) VALUES ($1, $2, $3)
+ON CONFLICT (group_deck_id, user_id) DO UPDATE SET version = EXCLUDED.version, installed_at = now();
+
+-- name: DeckInstalls :many
+SELECT user_id, version FROM group_deck_installs WHERE group_deck_id = $1;
+
+-- name: MyStrongNotes :many
+-- The viewer's own well-known words among these notes (no sharing check: it's their data).
+SELECT note_guid FROM user_cards
+WHERE user_id = @user_id AND note_guid = ANY(@guids::text[])
+GROUP BY note_guid
+HAVING min(interval_days) >= 21;
+
+-- name: DeckNoteLabels :many
+SELECT note_guid, label FROM group_deck_notes
+WHERE group_deck_id = @group_deck_id AND note_guid = ANY(@guids::text[]);

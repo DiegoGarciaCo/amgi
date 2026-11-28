@@ -25,7 +25,7 @@ func (q *Queries) ClearDeckNotes(ctx context.Context, groupDeckID uuid.UUID) err
 const createGroupDeck = `-- name: CreateGroupDeck :one
 INSERT INTO group_decks (group_id, name, description, created_by)
 VALUES ($1, $2, $3, $4)
-RETURNING id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at
+RETURNING id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at, target_date
 `
 
 type CreateGroupDeckParams struct {
@@ -56,8 +56,117 @@ func (q *Queries) CreateGroupDeck(ctx context.Context, arg CreateGroupDeckParams
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TargetDate,
 	)
 	return i, err
+}
+
+const deckInstalls = `-- name: DeckInstalls :many
+SELECT user_id, version FROM group_deck_installs WHERE group_deck_id = $1
+`
+
+type DeckInstallsRow struct {
+	UserID  uuid.UUID `json:"user_id"`
+	Version int32     `json:"version"`
+}
+
+func (q *Queries) DeckInstalls(ctx context.Context, groupDeckID uuid.UUID) ([]DeckInstallsRow, error) {
+	rows, err := q.db.Query(ctx, deckInstalls, groupDeckID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeckInstallsRow{}
+	for rows.Next() {
+		var i DeckInstallsRow
+		if err := rows.Scan(&i.UserID, &i.Version); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deckNoteLabels = `-- name: DeckNoteLabels :many
+SELECT note_guid, label FROM group_deck_notes
+WHERE group_deck_id = $1 AND note_guid = ANY($2::text[])
+`
+
+type DeckNoteLabelsParams struct {
+	GroupDeckID uuid.UUID `json:"group_deck_id"`
+	Guids       []string  `json:"guids"`
+}
+
+type DeckNoteLabelsRow struct {
+	NoteGuid string `json:"note_guid"`
+	Label    string `json:"label"`
+}
+
+func (q *Queries) DeckNoteLabels(ctx context.Context, arg DeckNoteLabelsParams) ([]DeckNoteLabelsRow, error) {
+	rows, err := q.db.Query(ctx, deckNoteLabels, arg.GroupDeckID, arg.Guids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeckNoteLabelsRow{}
+	for rows.Next() {
+		var i DeckNoteLabelsRow
+		if err := rows.Scan(&i.NoteGuid, &i.Label); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deckPace = `-- name: DeckPace :many
+SELECT m.user_id,
+       count(uc.note_guid)::int AS seen,
+       count(uc.note_guid) FILTER (WHERE uc.first_reviewed_at >= $1)::int AS new_since
+FROM group_members m
+LEFT JOIN (user_cards uc JOIN group_deck_notes n ON n.group_deck_id = $2 AND n.note_guid = uc.note_guid)
+       ON uc.user_id = m.user_id
+WHERE m.group_id = $3
+GROUP BY m.user_id
+`
+
+type DeckPaceParams struct {
+	Since       time.Time `json:"since"`
+	GroupDeckID uuid.UUID `json:"group_deck_id"`
+	GroupID     uuid.UUID `json:"group_id"`
+}
+
+type DeckPaceRow struct {
+	UserID   uuid.UUID `json:"user_id"`
+	Seen     int32     `json:"seen"`
+	NewSince int32     `json:"new_since"`
+}
+
+// Per member: cards seen in this deck, and how many of those were first seen since @since.
+func (q *Queries) DeckPace(ctx context.Context, arg DeckPaceParams) ([]DeckPaceRow, error) {
+	rows, err := q.db.Query(ctx, deckPace, arg.Since, arg.GroupDeckID, arg.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DeckPaceRow{}
+	for rows.Next() {
+		var i DeckPaceRow
+		if err := rows.Scan(&i.UserID, &i.Seen, &i.NewSince); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deckProgress = `-- name: DeckProgress :many
@@ -261,7 +370,7 @@ func (q *Queries) DeleteUserCards(ctx context.Context, arg DeleteUserCardsParams
 }
 
 const getGroupDeck = `-- name: GetGroupDeck :one
-SELECT id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at FROM group_decks WHERE id = $1
+SELECT id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at, target_date FROM group_decks WHERE id = $1
 `
 
 func (q *Queries) GetGroupDeck(ctx context.Context, id uuid.UUID) (GroupDeck, error) {
@@ -280,6 +389,7 @@ func (q *Queries) GetGroupDeck(ctx context.Context, id uuid.UUID) (GroupDeck, er
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TargetDate,
 	)
 	return i, err
 }
@@ -305,10 +415,12 @@ func (q *Queries) InsertDeckNotes(ctx context.Context, arg InsertDeckNotesParams
 }
 
 const listGroupDecks = `-- name: ListGroupDecks :many
-SELECT d.id, d.group_id, d.name, d.description, d.created_by, d.note_count, d.card_count, d.package_size, d.package_sha256, d.version, d.created_at, d.updated_at,
+SELECT d.id, d.group_id, d.name, d.description, d.created_by, d.note_count, d.card_count, d.package_size, d.package_sha256, d.version, d.created_at, d.updated_at, d.target_date,
        (SELECT count(*) FROM user_cards uc
         JOIN group_deck_notes n ON n.group_deck_id = d.id AND n.note_guid = uc.note_guid
-        WHERE uc.user_id = $1)::int AS my_seen_cards
+        WHERE uc.user_id = $1)::int AS my_seen_cards,
+       COALESCE((SELECT i.version FROM group_deck_installs i
+        WHERE i.group_deck_id = d.id AND i.user_id = $1), 0)::int AS my_installed_version
 FROM group_decks d
 WHERE d.group_id = $2
 ORDER BY d.created_at
@@ -320,19 +432,21 @@ type ListGroupDecksParams struct {
 }
 
 type ListGroupDecksRow struct {
-	ID            uuid.UUID  `json:"id"`
-	GroupID       uuid.UUID  `json:"group_id"`
-	Name          string     `json:"name"`
-	Description   string     `json:"description"`
-	CreatedBy     *uuid.UUID `json:"created_by"`
-	NoteCount     int32      `json:"note_count"`
-	CardCount     int32      `json:"card_count"`
-	PackageSize   *int64     `json:"package_size"`
-	PackageSha256 *string    `json:"package_sha256"`
-	Version       int32      `json:"version"`
-	CreatedAt     time.Time  `json:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at"`
-	MySeenCards   int32      `json:"my_seen_cards"`
+	ID                 uuid.UUID  `json:"id"`
+	GroupID            uuid.UUID  `json:"group_id"`
+	Name               string     `json:"name"`
+	Description        string     `json:"description"`
+	CreatedBy          *uuid.UUID `json:"created_by"`
+	NoteCount          int32      `json:"note_count"`
+	CardCount          int32      `json:"card_count"`
+	PackageSize        *int64     `json:"package_size"`
+	PackageSha256      *string    `json:"package_sha256"`
+	Version            int32      `json:"version"`
+	CreatedAt          time.Time  `json:"created_at"`
+	UpdatedAt          time.Time  `json:"updated_at"`
+	TargetDate         *time.Time `json:"target_date"`
+	MySeenCards        int32      `json:"my_seen_cards"`
+	MyInstalledVersion int32      `json:"my_installed_version"`
 }
 
 func (q *Queries) ListGroupDecks(ctx context.Context, arg ListGroupDecksParams) ([]ListGroupDecksRow, error) {
@@ -357,7 +471,9 @@ func (q *Queries) ListGroupDecks(ctx context.Context, arg ListGroupDecksParams) 
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.TargetDate,
 			&i.MySeenCards,
+			&i.MyInstalledVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -369,15 +485,49 @@ func (q *Queries) ListGroupDecks(ctx context.Context, arg ListGroupDecksParams) 
 	return items, nil
 }
 
+const myStrongNotes = `-- name: MyStrongNotes :many
+SELECT note_guid FROM user_cards
+WHERE user_id = $1 AND note_guid = ANY($2::text[])
+GROUP BY note_guid
+HAVING min(interval_days) >= 21
+`
+
+type MyStrongNotesParams struct {
+	UserID uuid.UUID `json:"user_id"`
+	Guids  []string  `json:"guids"`
+}
+
+// The viewer's own well-known words among these notes (no sharing check: it's their data).
+func (q *Queries) MyStrongNotes(ctx context.Context, arg MyStrongNotesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, myStrongNotes, arg.UserID, arg.Guids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var note_guid string
+		if err := rows.Scan(&note_guid); err != nil {
+			return nil, err
+		}
+		items = append(items, note_guid)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rebuildUserCards = `-- name: RebuildUserCards :exec
-INSERT INTO user_cards (user_id, note_guid, card_ord, reviews, agains, lapses, last_rating, interval_days, last_reviewed_at)
+INSERT INTO user_cards (user_id, note_guid, card_ord, reviews, agains, lapses, last_rating, interval_days, last_reviewed_at, first_reviewed_at)
 SELECT e.user_id, e.note_guid, e.card_ord,
        count(*)::int,
        count(*) FILTER (WHERE e.rating = 1)::int,
        count(*) FILTER (WHERE e.rating = 1 AND e.kind = 'review')::int,
        (array_agg(e.rating ORDER BY e.reviewed_at DESC, e.id DESC))[1]::smallint,
        (array_agg(e.interval_days ORDER BY e.reviewed_at DESC, e.id DESC))[1]::int,
-       max(e.reviewed_at)::timestamptz
+       max(e.reviewed_at)::timestamptz,
+       min(e.reviewed_at)::timestamptz
 FROM review_events e
 WHERE e.user_id = $1 AND e.note_guid = ANY($2::text[])
 GROUP BY e.user_id, e.note_guid, e.card_ord
@@ -399,7 +549,7 @@ UPDATE group_decks d SET note_count = c.notes, card_count = c.cards
 FROM (SELECT count(*)::int AS notes, COALESCE(sum(gn.card_count), 0)::int AS cards
       FROM group_deck_notes gn WHERE gn.group_deck_id = $1::uuid) c
 WHERE d.id = $1::uuid
-RETURNING d.id, d.group_id, d.name, d.description, d.created_by, d.note_count, d.card_count, d.package_size, d.package_sha256, d.version, d.created_at, d.updated_at
+RETURNING d.id, d.group_id, d.name, d.description, d.created_by, d.note_count, d.card_count, d.package_size, d.package_sha256, d.version, d.created_at, d.updated_at, d.target_date
 `
 
 func (q *Queries) SetDeckCounts(ctx context.Context, id uuid.UUID) (GroupDeck, error) {
@@ -418,6 +568,37 @@ func (q *Queries) SetDeckCounts(ctx context.Context, id uuid.UUID) (GroupDeck, e
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TargetDate,
+	)
+	return i, err
+}
+
+const setDeckTarget = `-- name: SetDeckTarget :one
+UPDATE group_decks SET target_date = $1 WHERE id = $2 RETURNING id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at, target_date
+`
+
+type SetDeckTargetParams struct {
+	TargetDate *time.Time `json:"target_date"`
+	ID         uuid.UUID  `json:"id"`
+}
+
+func (q *Queries) SetDeckTarget(ctx context.Context, arg SetDeckTargetParams) (GroupDeck, error) {
+	row := q.db.QueryRow(ctx, setDeckTarget, arg.TargetDate, arg.ID)
+	var i GroupDeck
+	err := row.Scan(
+		&i.ID,
+		&i.GroupID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedBy,
+		&i.NoteCount,
+		&i.CardCount,
+		&i.PackageSize,
+		&i.PackageSha256,
+		&i.Version,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.TargetDate,
 	)
 	return i, err
 }
@@ -425,7 +606,7 @@ func (q *Queries) SetDeckCounts(ctx context.Context, id uuid.UUID) (GroupDeck, e
 const setGroupDeckPackage = `-- name: SetGroupDeckPackage :one
 UPDATE group_decks SET package_size = $2, package_sha256 = $3, version = version + 1
 WHERE id = $1
-RETURNING id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at
+RETURNING id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at, target_date
 `
 
 type SetGroupDeckPackageParams struct {
@@ -450,12 +631,13 @@ func (q *Queries) SetGroupDeckPackage(ctx context.Context, arg SetGroupDeckPacka
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TargetDate,
 	)
 	return i, err
 }
 
 const setShareStruggles = `-- name: SetShareStruggles :one
-UPDATE users SET share_struggles = $2 WHERE id = $1 RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap
+UPDATE users SET share_struggles = $2 WHERE id = $1 RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap, notify_tips
 `
 
 type SetShareStrugglesParams struct {
@@ -485,6 +667,7 @@ func (q *Queries) SetShareStruggles(ctx context.Context, arg SetShareStrugglesPa
 		&i.NotifyCheers,
 		&i.NotifyGroup,
 		&i.NotifyRecap,
+		&i.NotifyTips,
 	)
 	return i, err
 }
@@ -493,6 +676,7 @@ const strongMembers = `-- name: StrongMembers :many
 SELECT uc.user_id, uc.note_guid
 FROM user_cards uc
 JOIN group_members m ON m.group_id = $1 AND m.user_id = uc.user_id
+JOIN users u ON u.id = uc.user_id AND u.share_struggles
 WHERE uc.note_guid = ANY($2::text[])
 GROUP BY uc.user_id, uc.note_guid
 HAVING min(uc.interval_days) >= 21
@@ -509,7 +693,8 @@ type StrongMembersRow struct {
 }
 
 // Members who know these words well (every card of the note at 21+ days): the
-// people to ask for a memory trick.
+// people to ask for a memory trick. Word-level sharing is opt-in, so only
+// people who share are listed.
 func (q *Queries) StrongMembers(ctx context.Context, arg StrongMembersParams) ([]StrongMembersRow, error) {
 	rows, err := q.db.Query(ctx, strongMembers, arg.GroupID, arg.Guids)
 	if err != nil {
@@ -535,7 +720,7 @@ UPDATE group_decks SET
     name        = COALESCE($1, name),
     description = COALESCE($2, description)
 WHERE id = $3
-RETURNING id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at
+RETURNING id, group_id, name, description, created_by, note_count, card_count, package_size, package_sha256, version, created_at, updated_at, target_date
 `
 
 type UpdateGroupDeckParams struct {
@@ -560,6 +745,23 @@ func (q *Queries) UpdateGroupDeck(ctx context.Context, arg UpdateGroupDeckParams
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.TargetDate,
 	)
 	return i, err
+}
+
+const upsertInstall = `-- name: UpsertInstall :exec
+INSERT INTO group_deck_installs (group_deck_id, user_id, version) VALUES ($1, $2, $3)
+ON CONFLICT (group_deck_id, user_id) DO UPDATE SET version = EXCLUDED.version, installed_at = now()
+`
+
+type UpsertInstallParams struct {
+	GroupDeckID uuid.UUID `json:"group_deck_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	Version     int32     `json:"version"`
+}
+
+func (q *Queries) UpsertInstall(ctx context.Context, arg UpsertInstallParams) error {
+	_, err := q.db.Exec(ctx, upsertInstall, arg.GroupDeckID, arg.UserID, arg.Version)
+	return err
 }

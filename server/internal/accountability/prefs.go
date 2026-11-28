@@ -20,6 +20,7 @@ type Prefs struct {
 	Cheers           *bool   `json:"cheers"`
 	GroupUpdates     *bool   `json:"group_updates"`
 	WeeklyRecap      *bool   `json:"weekly_recap"`
+	Tips             *bool   `json:"tips"` // memory tricks on your words, help requests you could answer
 }
 
 func hhmm(m int16) *string {
@@ -46,6 +47,7 @@ func PrefsOf(u database.User) Prefs {
 		RemindersEnabled: b(u.RemindersEnabled), ReminderTime: hhmm(u.ReminderMinute),
 		QuietStart: hhmm(u.QuietStartMinute), QuietEnd: hhmm(u.QuietEndMinute),
 		Nudges: b(u.NotifyNudges), Cheers: b(u.NotifyCheers), GroupUpdates: b(u.NotifyGroup), WeeklyRecap: b(u.NotifyRecap),
+		Tips: b(u.NotifyTips),
 	}
 }
 
@@ -66,7 +68,7 @@ func (s *Service) UpdatePrefs(ctx context.Context, u database.User, p Prefs) (Pr
 	out, err := s.DB.UpdateNotificationPrefs(ctx, database.UpdateNotificationPrefsParams{
 		ID: u.ID, RemindersEnabled: p.RemindersEnabled, ReminderMinute: rem,
 		QuietStartMinute: qs, QuietEndMinute: qe, NotifyNudges: p.Nudges, NotifyCheers: p.Cheers,
-		NotifyGroup: p.GroupUpdates, NotifyRecap: p.WeeklyRecap,
+		NotifyGroup: p.GroupUpdates, NotifyRecap: p.WeeklyRecap, NotifyTips: p.Tips,
 	})
 	if err != nil {
 		return Prefs{}, err
