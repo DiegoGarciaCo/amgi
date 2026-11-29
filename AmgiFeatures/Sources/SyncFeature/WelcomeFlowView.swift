@@ -9,6 +9,7 @@ import SwiftUI
 import Theme
 import UI
 import AppShared
+import AppCore
 
 struct WelcomeFlowView: View {
     @Environment(\.palette) private var palette
@@ -41,14 +42,14 @@ private extension WelcomeFlowView {
         [
             WelcomeStep(
                 eyebrow: "Welcome to",
-                title: "Amgi",
+                title: "\(AppBrand.name)",
                 subtitle: "Remember everything you learn — with cards that schedule themselves."
             ),
             WelcomeStep(
                 eyebrow: "How it works",
                 title: "Spaced repetition,\nbeautifully tuned.",
                 subtitle: """
-                    Amgi shows each card exactly when you're about to forget. \
+                    \(AppBrand.name) shows each card exactly when you're about to forget. \
                     The longer you remember, the rarer it returns.
                     """
             ),

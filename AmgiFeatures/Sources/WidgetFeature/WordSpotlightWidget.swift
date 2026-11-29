@@ -74,7 +74,7 @@ private struct WordSpotlightWidgetView: View {
                         Text(word.meaning).amgiFont(.caption).foregroundStyle(palette.textSecondary).lineLimit(2)
                     } else {
                         Text("Word Spotlight").amgiFont(.bodyEmphasis)
-                        Text("Open Amgi to choose your words.").amgiFont(.caption).lineLimit(2)
+                        Text("Open \(AppBrand.name) to choose your words.").amgiFont(.caption).lineLimit(2)
                     }
                 }
                 .privacySensitive()
@@ -114,7 +114,7 @@ private struct WordSpotlightWidgetView: View {
                 }
                 .privacySensitive()
             } else {
-                Text(entry.hasSource ? "Open Amgi to refresh your words." : "Choose a vocabulary deck in Amgi.")
+                Text(entry.hasSource ? "Open \(AppBrand.name) to refresh your words." : "Choose a vocabulary deck in \(AppBrand.name).")
                     .amgiFont(.caption)
                     .foregroundStyle(palette.textSecondary)
             }

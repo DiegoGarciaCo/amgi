@@ -14,7 +14,7 @@ public struct StudyDeckIntent: AppIntent {
 
     public static let title: LocalizedStringResource = "Study Deck"
     public static let description = IntentDescription(
-        "Opens Amgi and starts reviewing a deck.",
+        "Opens the app and starts reviewing a deck.",
         categoryName: "Review"
     )
     public static let openAppWhenRun = true

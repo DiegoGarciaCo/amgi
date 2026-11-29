@@ -16,7 +16,7 @@ enum AmgiIntentError: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .noSnapshot:
-            "Open Amgi once so it can publish its deck counts, then try again."
+            "Open the app once so it can publish its deck counts, then try again."
         case .badDeckId:
             "That deck is no longer available."
         case .syncFailed(let message):

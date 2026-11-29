@@ -6,6 +6,7 @@
 //  Store requires deletion inside the app).
 //
 
+import AppCore
 import SwiftUI
 import TogetherKit
 import UserNotifications
@@ -52,6 +53,19 @@ struct TogetherSettingsView: View {
             Section {
                 Button("Save") { Task { await save() } }.disabled(!loaded)
                 if let message { Text(message).foregroundStyle(.secondary) }
+            }
+            Section("Help & privacy") {
+                if let m = session.meta {
+                    if !m.contactEmail.isEmpty, let mail = URL(string: "mailto:\(m.contactEmail)?subject=\(AppBrand.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "Study%20Together")") {
+                        Link(destination: mail) { Label("Contact or report a problem", systemImage: "envelope") }
+                    }
+                    if let u = URL(string: m.supportUrl) { Link(destination: u) { Label("Support", systemImage: "questionmark.circle") } }
+                    if let u = URL(string: m.termsUrl) { Link(destination: u) { Label("Terms & community guidelines", systemImage: "doc.text") } }
+                    if let u = URL(string: m.privacyUrl) { Link(destination: u) { Label("Privacy policy", systemImage: "hand.raised") } }
+                    if let u = URL(string: m.sourceUrl) { Link(destination: u) { Label("Source code (AGPL-3.0)", systemImage: "chevron.left.forwardslash.chevron.right") } }
+                } else {
+                    Text("Loading…").foregroundStyle(.secondary)
+                }
             }
             if !blocked.isEmpty {
                 Section("Blocked") {

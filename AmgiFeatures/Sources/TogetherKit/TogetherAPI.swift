@@ -119,22 +119,31 @@ package struct TogetherAPI: Sendable {
         var deviceName: String
         var displayName: String?
         var timezone: String
+        var acceptTerms: Bool
+        var accessCode: String?
     }
 
-    package func signInWithApple(identityToken: String, displayName: String?) async throws -> SignInResponse {
+    /// Public: the sign-in screen reads it before anyone has an account.
+    package func meta() async throws -> ServerMeta { try await call("GET", "v1/meta") }
+
+    package func signInWithApple(identityToken: String, displayName: String?, acceptTerms: Bool, accessCode: String?) async throws -> SignInResponse {
         try await call("POST", "v1/auth/apple", json: SignInBody(
             identityToken: identityToken, devKey: nil, deviceName: Self.deviceName,
-            displayName: displayName, timezone: TimeZone.current.identifier
+            displayName: displayName, timezone: TimeZone.current.identifier,
+            acceptTerms: acceptTerms, accessCode: accessCode
         ))
     }
 
     /// Only works against a server with AUTH_DEV_ENABLED (simulator testing).
-    package func signInDev(key: String, displayName: String) async throws -> SignInResponse {
+    package func signInDev(key: String, displayName: String, acceptTerms: Bool, accessCode: String?) async throws -> SignInResponse {
         try await call("POST", "v1/auth/dev", json: SignInBody(
             identityToken: nil, devKey: key, deviceName: Self.deviceName,
-            displayName: displayName, timezone: TimeZone.current.identifier
+            displayName: displayName, timezone: TimeZone.current.identifier,
+            acceptTerms: acceptTerms, accessCode: accessCode
         ))
     }
+
+    package func acceptTerms() async throws -> TogetherUser { try await call("POST", "v1/me/accept-terms") }
 
     private static var deviceName: String { ProcessInfo.processInfo.hostName }
 
