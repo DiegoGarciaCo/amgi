@@ -164,25 +164,26 @@ type TipVote struct {
 }
 
 type User struct {
-	ID               uuid.UUID `json:"id"`
-	AppleSub         *string   `json:"apple_sub"`
-	DevKey           *string   `json:"dev_key"`
-	DisplayName      string    `json:"display_name"`
-	Emoji            string    `json:"emoji"`
-	Timezone         string    `json:"timezone"`
-	DayRolloverHour  int16     `json:"day_rollover_hour"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
-	ShareStruggles   bool      `json:"share_struggles"`
-	RemindersEnabled bool      `json:"reminders_enabled"`
-	ReminderMinute   int16     `json:"reminder_minute"`
-	QuietStartMinute int16     `json:"quiet_start_minute"`
-	QuietEndMinute   int16     `json:"quiet_end_minute"`
-	NotifyNudges     bool      `json:"notify_nudges"`
-	NotifyCheers     bool      `json:"notify_cheers"`
-	NotifyGroup      bool      `json:"notify_group"`
-	NotifyRecap      bool      `json:"notify_recap"`
-	NotifyTips       bool      `json:"notify_tips"`
+	ID               uuid.UUID  `json:"id"`
+	AppleSub         *string    `json:"apple_sub"`
+	DevKey           *string    `json:"dev_key"`
+	DisplayName      string     `json:"display_name"`
+	Emoji            string     `json:"emoji"`
+	Timezone         string     `json:"timezone"`
+	DayRolloverHour  int16      `json:"day_rollover_hour"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	ShareStruggles   bool       `json:"share_struggles"`
+	RemindersEnabled bool       `json:"reminders_enabled"`
+	ReminderMinute   int16      `json:"reminder_minute"`
+	QuietStartMinute int16      `json:"quiet_start_minute"`
+	QuietEndMinute   int16      `json:"quiet_end_minute"`
+	NotifyNudges     bool       `json:"notify_nudges"`
+	NotifyCheers     bool       `json:"notify_cheers"`
+	NotifyGroup      bool       `json:"notify_group"`
+	NotifyRecap      bool       `json:"notify_recap"`
+	NotifyTips       bool       `json:"notify_tips"`
+	TermsAcceptedAt  *time.Time `json:"terms_accepted_at"`
 }
 
 type UserBlock struct {

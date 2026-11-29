@@ -16,6 +16,7 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
 	"github.com/DiegoGarciaCo/amgi/server/internal/help"
+	"github.com/DiegoGarciaCo/amgi/server/internal/legal"
 	"github.com/DiegoGarciaCo/amgi/server/internal/moderation"
 	"github.com/DiegoGarciaCo/amgi/server/internal/push"
 	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
@@ -30,6 +31,9 @@ type Deps struct {
 	DecksDir     string
 	DeckMaxBytes int64
 	ExtraTerms   []string // added to the content filter (MODERATION_EXTRA_TERMS)
+	RequireTerms bool
+	AccessCode   string
+	Legal        legal.Info
 }
 
 // Services is the whole graph.
@@ -41,6 +45,8 @@ type Services struct {
 	Decks          *decks.Service
 	Accountability *accountability.Service
 	Help           *help.Service
+	Legal          legal.Info
+	AccessCode     bool // whether sign-up needs a code (the code itself never leaves the server)
 }
 
 // New builds and connects every service.
@@ -58,9 +64,15 @@ func New(pool *pgxpool.Pool, log *slog.Logger, d Deps) *Services {
 	grp.OnJoin, grp.OnLeave = acc.OnJoin, acc.OnLeave
 	dk.OnCreate = acc.OnDeckCreated
 	dk.OnPackage = acc.OnDeckUpdated
-	acct := &accounts.Service{Pool: pool, DB: database.New(pool), Groups: grp, Apple: d.Apple, DevOK: d.DevOK, Log: log}
+	acct := &accounts.Service{
+		Pool: pool, DB: database.New(pool), Groups: grp, Apple: d.Apple, DevOK: d.DevOK, Log: log,
+		RequireTerms: d.RequireTerms, AccessCode: d.AccessCode,
+	}
 	hp := help.New(pool, grp, dk, acc, moderation.New(d.ExtraTerms), log)
-	return &Services{Accounts: acct, Groups: grp, Reviews: rev, Stats: st, Decks: dk, Accountability: acc, Help: hp}
+	return &Services{
+		Accounts: acct, Groups: grp, Reviews: rev, Stats: st, Decks: dk, Accountability: acc, Help: hp,
+		Legal: d.Legal, AccessCode: d.AccessCode != "",
+	}
 }
 
 // FromConfig builds the production graph from settings.
@@ -71,6 +83,11 @@ func FromConfig(pool *pgxpool.Pool, cfg config.Config, log *slog.Logger) (*Servi
 		DecksDir:     cfg.DecksDir,
 		DeckMaxBytes: cfg.DeckMaxBytes,
 		ExtraTerms:   cfg.ModerationExtraTerms,
+		RequireTerms: cfg.RequireTerms,
+		AccessCode:   cfg.AccessCode,
+		Legal: legal.Info{
+			AppName: cfg.AppName, OrgName: cfg.OrgName, ContactEmail: cfg.ContactEmail, SourceURL: cfg.SourceURL,
+		},
 	}
 	pc := push.Config{KeyP8: cfg.APNsKey, KeyID: cfg.APNsKeyID, TeamID: cfg.APNsTeamID, Topic: cfg.APNsTopic}
 	if pc.Enabled() {
@@ -90,5 +107,6 @@ func (s *Services) Options() handlers.Options {
 	return handlers.Options{
 		Accounts: s.Accounts, Groups: s.Groups, Reviews: s.Reviews, Stats: s.Stats,
 		Decks: s.Decks, Accountability: s.Accountability, Help: s.Help,
+		Legal: s.Legal, AccessCodeRequired: s.AccessCode,
 	}
 }

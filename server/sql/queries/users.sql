@@ -45,3 +45,6 @@ DELETE FROM sessions WHERE token_hash = $1;
 
 -- name: DeleteExpiredSessions :execrows
 DELETE FROM sessions WHERE expires_at < now();
+
+-- name: AcceptTerms :one
+UPDATE users SET terms_accepted_at = COALESCE(terms_accepted_at, now()) WHERE id = $1 RETURNING *;

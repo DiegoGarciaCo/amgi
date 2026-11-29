@@ -637,7 +637,7 @@ func (q *Queries) SetGroupDeckPackage(ctx context.Context, arg SetGroupDeckPacka
 }
 
 const setShareStruggles = `-- name: SetShareStruggles :one
-UPDATE users SET share_struggles = $2 WHERE id = $1 RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap, notify_tips
+UPDATE users SET share_struggles = $2 WHERE id = $1 RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap, notify_tips, terms_accepted_at
 `
 
 type SetShareStrugglesParams struct {
@@ -668,6 +668,7 @@ func (q *Queries) SetShareStruggles(ctx context.Context, arg SetShareStrugglesPa
 		&i.NotifyGroup,
 		&i.NotifyRecap,
 		&i.NotifyTips,
+		&i.TermsAcceptedAt,
 	)
 	return i, err
 }

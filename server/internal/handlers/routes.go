@@ -10,6 +10,12 @@ func (cfg *apiCfg) RegisterRoutes(mux *http.ServeMux) {
 	// ── Health ────────────────────────────────────────────────────────────────
 	mux.HandleFunc("GET /healthz", cfg.HandleHealthz)
 
+	// ── Public pages for the App Store listing (Phase 6) ──────────────────────
+	mux.HandleFunc("GET /privacy", cfg.HandlePage("privacy"))
+	mux.HandleFunc("GET /terms", cfg.HandlePage("terms"))
+	mux.HandleFunc("GET /support", cfg.HandlePage("support"))
+	mux.HandleFunc("GET /v1/meta", cfg.HandleMeta)
+
 	if cfg.Accounts == nil || cfg.Groups == nil {
 		return
 	}
@@ -26,6 +32,7 @@ func (cfg *apiCfg) RegisterRoutes(mux *http.ServeMux) {
 	authed("GET /v1/me", cfg.HandleGetMe)
 	authed("PATCH /v1/me", cfg.HandleUpdateMe)
 	authed("DELETE /v1/me", cfg.HandleDeleteMe)
+	authed("POST /v1/me/accept-terms", cfg.HandleAcceptTerms)
 
 	// ── Groups (Phase 1) ──────────────────────────────────────────────────────
 	authed("GET /v1/groups", cfg.HandleListGroups)

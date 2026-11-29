@@ -15,6 +15,7 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/decks"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/help"
+	"github.com/DiegoGarciaCo/amgi/server/internal/legal"
 	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
 	"github.com/DiegoGarciaCo/amgi/server/internal/stats"
 )
@@ -40,6 +41,10 @@ type Options struct {
 
 	// Phase 5: memory tricks, help requests, suggestions, report/block.
 	Help *help.Service
+
+	// Phase 6: public legal pages and /v1/meta.
+	Legal              legal.Info
+	AccessCodeRequired bool
 }
 
 // apiCfg is the dependency container every handler and middleware hangs off.
@@ -54,6 +59,9 @@ type apiCfg struct {
 
 	Accountability *accountability.Service
 	Help           *help.Service
+
+	legal              legal.Info
+	accessCodeRequired bool
 
 	log *slog.Logger
 }
@@ -74,6 +82,9 @@ func New(pool *pgxpool.Pool, db *database.Queries, log *slog.Logger, opt Options
 
 		Accountability: opt.Accountability,
 		Help:           opt.Help,
-		log:            log,
+
+		legal:              opt.Legal,
+		accessCodeRequired: opt.AccessCodeRequired,
+		log:                log,
 	}
 }

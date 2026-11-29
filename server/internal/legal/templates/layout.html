@@ -1,0 +1,29 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · {{.Info.AppName}}</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d2420; --muted: #5d6b63; --line: #dfe5e0; --bg: #fbfaf7; --accent: #2f6f5e; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e9eee9; --muted: #a3b2a9; --line: #2c3530; --bg: #141816; --accent: #7cc4ad; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+  h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .25rem; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 .5rem; }
+  p, li { color: var(--fg); }
+  .muted { color: var(--muted); font-size: .95rem; }
+  nav { display: flex; gap: 1rem; margin-bottom: 2rem; font-size: .95rem; }
+  a { color: var(--accent); }
+  ul { padding-left: 1.2rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+  td, th { text-align: left; vertical-align: top; padding: .5rem .5rem .5rem 0; border-bottom: 1px solid var(--line); }
+</style>
+</head>
+<body><main>
+<nav><a href="/privacy">Privacy</a><a href="/terms">Terms &amp; guidelines</a><a href="/support">Support</a></nav>
+{{end}}
+{{define "foot"}}
+<p class="muted">Questions? Email <a href="mailto:{{.Info.ContactEmail}}">{{.Info.ContactEmail}}</a>.</p>
+</main></body></html>
+{{end}}

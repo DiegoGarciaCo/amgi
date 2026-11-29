@@ -4,6 +4,7 @@
 //	worker run                   run every loop until SIGTERM
 //	worker push-test <user-id>   queue a test push to someone's phones and deliver it
 //	worker recap <group-id>      print this week's recap for a group (nothing is sent)
+//	worker demo seed|remove      the App Review demo group (prints its invite code)
 package main
 
 import (
@@ -24,6 +25,7 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/days"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
+	"github.com/DiegoGarciaCo/amgi/server/internal/demo"
 )
 
 func main() {
@@ -70,8 +72,30 @@ func run(log *slog.Logger, args []string) error {
 			return fmt.Errorf("usage: worker recap <group-id>")
 		}
 		return printRecap(ctx, db, svc, args[1])
+	case "demo":
+		sub := ""
+		if len(args) > 1 {
+			sub = args[1]
+		}
+		switch sub {
+		case "seed":
+			r, err := demo.Seed(ctx, svc, db, time.Now())
+			if err != nil {
+				return err
+			}
+			if !r.Created {
+				fmt.Println("demo group already exists")
+			}
+			fmt.Printf("group: %s\ninvite code: %s\n", r.GroupID, r.InviteCode)
+			return nil
+		case "remove":
+			n, err := demo.Remove(ctx, svc, db)
+			fmt.Printf("removed %d demo accounts\n", n)
+			return err
+		}
+		return fmt.Errorf("usage: worker demo seed|remove")
 	default:
-		return fmt.Errorf("unknown command %q (want: run, push-test, recap)", cmd)
+		return fmt.Errorf("unknown command %q (want: run, push-test, recap, demo)", cmd)
 	}
 }
 

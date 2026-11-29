@@ -1,0 +1,38 @@
+{{template "head" (dict "Title" "Privacy policy" "Info" .)}}
+<h1>Privacy policy</h1>
+<p class="muted">{{.AppName}} · run by {{.OrgName}} · effective {{.Effective}}</p>
+
+<p>{{.AppName}} is a flashcard app with study groups. Your flashcards live on your phone. When you use groups, a server run by {{.OrgName}} keeps the study information described below so your group can see each other's progress and help each other. There are no ads, no tracking across apps, no analytics companies, and nothing is sold.</p>
+
+<h2>What we keep</h2>
+<table>
+<tr><th>Information</th><th>Why</th></tr>
+<tr><td>A Sign in with Apple identifier (a random ID from Apple, not your Apple ID or email)</td><td>To know it's you when you sign in again. We don't store your email address.</td></tr>
+<tr><td>Display name, emoji, time zone</td><td>Shown to people in your groups; time zone decides when your study day starts.</td></tr>
+<tr><td>For each card you answer: when, the button you pressed, how long it took, the new interval, and the card's note ID and deck number</td><td>Streaks, leaderboards, progress and pace. A note ID is a random code; we don't receive the text of your cards from reviews.</td></tr>
+<tr><td>Groups you create or join, and invite codes</td><td>Running your groups.</td></tr>
+<tr><td>Decks you choose to share with a group (the deck file and a short label for each note)</td><td>So the group can study the same deck and see which words are hard.</td></tr>
+<tr><td>Which words you know well and keep missing in shared decks</td><td>Only shown to your groups if you turn on "Share word-level progress" (off by default).</td></tr>
+<tr><td>Things you post: memory tricks, help requests, votes, reports, blocks, nudges and cheers</td><td>Shown to your group (blocks and reports are private).</td></tr>
+<tr><td>A push notification token and your notification settings</td><td>To send the reminders and group updates you turned on.</td></tr>
+</table>
+
+<h2>Who can see it</h2>
+<ul>
+<li>People in your groups see your display name, emoji, study stats, deck progress, and anything you post. They see your word-level progress only if you opt in.</li>
+<li>The people who run this server ({{.OrgName}}) can see the data in it, to keep it running and to handle reports.</li>
+<li>Apple delivers push notifications and handles Sign in with Apple. If this server uses Cloudflare to reach the internet, Cloudflare carries the encrypted traffic.</li>
+</ul>
+
+<h2>Sync (optional)</h2>
+<p>If you turn on sync to this organization's sync server, your flashcard collection (cards, review history and media) is stored there so it can sync between your devices. You can use the app fully offline without it.</p>
+
+<h2>Keeping and deleting</h2>
+<p>We keep your information while you have an account. To delete everything, open Groups → your profile → <strong>Delete my account</strong>. Your groups data, stats, reviews, posts and devices are deleted from the server right away (encrypted backups roll off within 30 days). Groups you own pass to the longest-standing member, or are deleted if you were the last one. Decks on your phone are not touched.</p>
+
+<h2>Children</h2>
+<p>{{.AppName}} isn't directed at children under 13, and we don't knowingly collect their information. If you believe a child under 13 has an account, contact us and we'll delete it.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, we'll update the date above and tell you in the app.</p>
+{{template "foot" (dict "Info" .)}}

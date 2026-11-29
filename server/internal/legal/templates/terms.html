@@ -1,0 +1,34 @@
+{{template "head" (dict "Title" "Terms and community guidelines" "Info" .)}}
+<h1>Terms and community guidelines</h1>
+<p class="muted">{{.AppName}} · run by {{.OrgName}} · effective {{.Effective}}</p>
+
+<p>By creating an account you agree to these terms. They're short because the idea is simple: we study together and help each other.</p>
+
+<h2>Community guidelines</h2>
+<p>Memory tricks, help requests, names and everything else you post must be kind and appropriate for everyone in the group. <strong>There is no tolerance for objectionable content or abusive users.</strong> Don't post or send:</p>
+<ul>
+<li>harassment, bullying, threats, or anything meant to embarrass someone;</li>
+<li>hateful content about anyone's race, ethnicity, religion, gender, sexual orientation, disability or other characteristics;</li>
+<li>sexual content, graphic violence, or content promoting self-harm or illegal activity;</li>
+<li>spam, advertising, or other people's private information;</li>
+<li>content you don't have the right to share (including decks).</li>
+</ul>
+
+<h2>Reporting and blocking</h2>
+<ul>
+<li>Long-press any memory trick and choose <strong>Report</strong>. The group owner is notified; a trick reported by three people is hidden right away.</li>
+<li>Block anyone from their profile or their trick. You won't see their posts, and they can't nudge or cheer you.</li>
+<li>{{.OrgName}} reviews reports within 24 hours, removes content that breaks these guidelines, and removes people who post it. Contact us any time at <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>.</li>
+</ul>
+
+<h2>Your content</h2>
+<p>You keep ownership of what you post. You let us store it and show it to your groups so the app works. When you delete it, or your account, it's removed.</p>
+
+<h2>The service</h2>
+<p>{{.AppName}} is provided free, as is, by volunteers. We do our best to keep the server running and your data safe, but we can't promise it will always be available or free of errors. We may suspend accounts that break these terms.</p>
+
+<h2>Open source</h2>
+<p>{{.AppName}} is free software under the GNU Affero General Public License v3. It builds on Amgi and on the Anki engine by Ankitects Pty Ltd. The complete source code of the app and this server is available at <a href="{{.SourceURL}}">{{.SourceURL}}</a>. Anki is a trademark of Ankitects Pty Ltd; {{.AppName}} is not affiliated with or endorsed by Ankitects.</p>
+
+<p>The Apple standard end user license agreement also applies to your use of the app.</p>
+{{template "foot" (dict "Info" .)}}

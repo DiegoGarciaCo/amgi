@@ -1,0 +1,29 @@
+{{template "head" (dict "Title" "Support" "Info" .)}}
+<h1>Support</h1>
+<p class="muted">{{.AppName}} · run by {{.OrgName}}</p>
+
+<p>Need help, want to report something, or have an idea? Email <a href="mailto:{{.ContactEmail}}">{{.ContactEmail}}</a>. We usually answer within a day.</p>
+
+<h2>Getting started</h2>
+<ul>
+<li>Open the <strong>Groups</strong> tab and sign in with Apple. If your organization gave you an access code, enter it there.</li>
+<li>Join your group with its 8-letter invite code (Groups → + → Join with a code).</li>
+<li>Open the group's <strong>Decks</strong> and tap <strong>Import this deck</strong> to study the same cards as everyone else.</li>
+</ul>
+
+<h2>Report or block someone</h2>
+<ul>
+<li>Report a memory trick: long-press it → <strong>Report</strong>.</li>
+<li>Block a person: long-press their trick → <strong>Block</strong>, or open them in a deck's Progress list → <strong>Block</strong>. Unblock any time in Groups → your profile.</li>
+</ul>
+
+<h2>Privacy and your data</h2>
+<ul>
+<li>Word-level sharing is off until you turn it on: Groups → your profile → <strong>Share word-level progress</strong>.</li>
+<li>Delete your account and all of its data: Groups → your profile → <strong>Delete my account</strong>.</li>
+<li>Read the full <a href="/privacy">privacy policy</a>.</li>
+</ul>
+
+<h2>Source code</h2>
+<p>{{.AppName}} is open source (AGPL-3.0): <a href="{{.SourceURL}}">{{.SourceURL}}</a>.</p>
+{{template "foot" (dict "Info" .)}}
