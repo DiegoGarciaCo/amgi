@@ -18,6 +18,10 @@ extension AmgiModule {
             "SWIFT_STRICT_CONCURRENCY": "complete",
             // Keep async function mangling consistent between the app and local modules.
             "OTHER_SWIFT_FLAGS": "$(inherited) -enable-upcoming-feature NonisolatedNonsendingByDefault",
+            // swift-dependencies conformances (e.g. DeckClient+Live.swift) live in
+            // separate object files of static frameworks; without -all_load the
+            // linker drops them and @Dependency falls back to Unimplemented.
+            "OTHER_LDFLAGS": "$(inherited) -all_load",
             "ENABLE_USER_SCRIPT_SANDBOXING": "YES",
             // Enhanced Security needs restricted hardened-process entitlements,
             // which a free Apple ID cannot provision.
