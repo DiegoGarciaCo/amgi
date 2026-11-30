@@ -27,6 +27,12 @@ type Config struct {
 	// Shared decks (Phase 3)
 	DecksDir     string
 	DeckMaxBytes int64
+
+	// Push (Phase 4): APNs token auth. All four set = pushes on.
+	APNsKey    string // .p8 contents or a path to it
+	APNsKeyID  string
+	APNsTeamID string
+	APNsTopic  string // defaults to the first APPLE_BUNDLE_IDS entry
 }
 
 // LoadDotEnv loads .env from the working directory when present. Variables
@@ -58,6 +64,13 @@ func Load() (Config, error) {
 		return c, err
 	}
 	c.DeckMaxBytes = int64(mb) << 20
+	c.APNsKey = os.Getenv("APNS_KEY")
+	c.APNsKeyID = os.Getenv("APNS_KEY_ID")
+	c.APNsTeamID = os.Getenv("APNS_TEAM_ID")
+	c.APNsTopic = os.Getenv("APNS_TOPIC")
+	if c.APNsTopic == "" && len(c.AppleBundleIDs) > 0 {
+		c.APNsTopic = c.AppleBundleIDs[0]
+	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")
 	}
