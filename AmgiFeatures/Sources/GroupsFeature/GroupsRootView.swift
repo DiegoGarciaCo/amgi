@@ -72,7 +72,9 @@ package struct GroupsRootView: View {
     package init() {}
 
     package var body: some View {
-        Group {
+        // The session goes on the stack, not its root: pushed destinations are
+        // children of the NavigationStack and would not see it otherwise.
+        NavigationStack {
             if !session.isSignedIn {
                 TogetherSignInView()
             } else if session.user?.termsAccepted == false {

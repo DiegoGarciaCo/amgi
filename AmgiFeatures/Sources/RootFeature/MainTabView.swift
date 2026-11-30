@@ -68,9 +68,7 @@ struct MainTabView: View {
             }
             // Study groups (Together)
             Tab("Groups", systemImage: "person.3", value: MainTab.groups) {
-                NavigationStack {
-                    GroupsRootView()
-                }
+                GroupsRootView()
             }
             // 4. Stats
             Tab("Stats", systemImage: "chart.bar", value: MainTab.stats) {
