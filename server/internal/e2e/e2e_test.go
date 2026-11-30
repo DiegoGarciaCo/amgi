@@ -26,6 +26,8 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
+	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
+	"github.com/DiegoGarciaCo/amgi/server/internal/stats"
 	schema "github.com/DiegoGarciaCo/amgi/server/sql"
 )
 
@@ -97,7 +99,9 @@ func newWorld(t *testing.T) *world {
 		Apple: auth.NewAppleVerifier([]string{testBundleID}, keys.URL),
 		DevOK: true,
 	}
-	return &world{opt: handlers.Options{Accounts: acct, Groups: grp}, apple: fake}
+	rev := reviews.New(pool, log)
+	st := stats.New(pool, grp)
+	return &world{opt: handlers.Options{Accounts: acct, Groups: grp, Reviews: rev, Stats: st}, apple: fake}
 }
 
 const testBundleID = "com.example.together"

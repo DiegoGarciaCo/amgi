@@ -28,6 +28,22 @@ type GroupMember struct {
 	JoinedAt time.Time `json:"joined_at"`
 }
 
+type ReviewEvent struct {
+	ID           int64     `json:"id"`
+	UserID       uuid.UUID `json:"user_id"`
+	ClientID     uuid.UUID `json:"client_id"`
+	ReviewedAt   time.Time `json:"reviewed_at"`
+	LocalDay     time.Time `json:"local_day"`
+	NoteGuid     string    `json:"note_guid"`
+	CardOrd      int16     `json:"card_ord"`
+	DeckID       int64     `json:"deck_id"`
+	Rating       int16     `json:"rating"`
+	Kind         string    `json:"kind"`
+	DurationMs   int32     `json:"duration_ms"`
+	IntervalDays int32     `json:"interval_days"`
+	CreatedAt    time.Time `json:"created_at"`
+}
+
 type Session struct {
 	ID         uuid.UUID `json:"id"`
 	UserID     uuid.UUID `json:"user_id"`
@@ -48,4 +64,17 @@ type User struct {
 	DayRolloverHour int16     `json:"day_rollover_hour"`
 	CreatedAt       time.Time `json:"created_at"`
 	UpdatedAt       time.Time `json:"updated_at"`
+}
+
+type UserDay struct {
+	UserID        uuid.UUID  `json:"user_id"`
+	LocalDay      time.Time  `json:"local_day"`
+	Reviews       int32      `json:"reviews"`
+	NewCards      int32      `json:"new_cards"`
+	Again         int32      `json:"again"`
+	ReviewAnswers int32      `json:"review_answers"`
+	ReviewAgain   int32      `json:"review_again"`
+	StudyMs       int64      `json:"study_ms"`
+	RemainingDue  *int32     `json:"remaining_due"`
+	DueReportedAt *time.Time `json:"due_reported_at"`
 }

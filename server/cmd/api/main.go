@@ -23,6 +23,8 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
+	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
+	"github.com/DiegoGarciaCo/amgi/server/internal/stats"
 )
 
 func main() {
@@ -56,7 +58,12 @@ func run(log *slog.Logger) error {
 		Apple: auth.NewAppleVerifier(cfg.AppleBundleIDs, cfg.AppleKeysURL),
 		DevOK: cfg.AuthDevEnabled,
 	}
-	api := handlers.New(pool, database.New(pool), log, handlers.Options{Accounts: acct, Groups: grp})
+	api := handlers.New(pool, database.New(pool), log, handlers.Options{
+		Accounts: acct,
+		Groups:   grp,
+		Reviews:  reviews.New(pool, log),
+		Stats:    stats.New(pool, grp),
+	})
 	mux := http.NewServeMux()
 	api.RegisterRoutes(mux)
 	handler := handlers.Chain(mux, api.RecoveryMiddleware, api.LoggerMiddleware)
