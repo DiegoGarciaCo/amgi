@@ -25,6 +25,7 @@ screen layer visually distinct from the sinks.
 | `AppShared` | `CollectionStore`, `ImportHelper`, `ShareSheet`, `CardContextMenu`, widget-snapshot writing, the `deckImport` modifier | iOS-only: imports UIKit and WidgetKit unguarded, so it cannot build for watchOS. |
 | `ReviewCore` | `ReviewSession`, `TemplateRenderOverrides` | watchOS-clean. No `AppShared`, no UI, UIKit behind `#if canImport(UIKit)`. |
 | `StatsCharts` | Chart and heatmap views over `GraphsSnapshot` | Compiled for watchOS in its entirety — every file, not only the ones the watch renders. |
+| `TogetherKit` | Together API client, keychain session, `ReviewOutbox`, `TogetherRecorder` dependency | Engine-free and watchOS-clean (ReviewCore depends on it). No UI. |
 
 Route shared code down into a sink rather than adding a feature→feature edge.
 
@@ -83,6 +84,13 @@ watch), plus the sinks those extensions link. Every other `*Feature` is
 - `IntentsFeature` — `StudyDeckIntent`, `SyncCollectionIntent`, `DueCountIntent`
   and their entities. The `AppShortcutsProvider` cannot live here; see
   `AmgiApp/AGENTS.md`.
+- `GroupsFeature` — the Groups tab (study groups via `server/`): sign-in, groups,
+  today/nudges/cheers, leaderboard, shared decks, hard words, feed, Together
+  settings. Answers reach the server through `ReviewSession+Together.swift`
+  (ReviewCore) → `TogetherRecorder` → `ReviewOutbox`; the recorder is a no-op in
+  tests (`isLive == false`), so review tests never touch the network.
+- `RootFeature` — `TogetherPush.swift` holds `TogetherAppDelegate` (APNs token,
+  outbox flush on background), installed by the app with `@UIApplicationDelegateAdaptor`.
 - `RootFeature` — `RootView`, the tab bar, `AmgiRoot.bootstrap()`,
   `openCollection`, `switchProfile`. `DeckListView.init` and `SettingsView.init`
   take `onSwitchProfile` because profile switching is composition-root work.

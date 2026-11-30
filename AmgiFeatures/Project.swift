@@ -134,11 +134,30 @@ let project = AmgiModule.project(
             ],
             tests: true
         ),
+        // Together (study groups): API client, keychain session, review outbox.
+        // Engine-free and watchOS-clean so ReviewCore can depend on it.
+        AmgiModule.target(
+            "TogetherKit",
+            package: "AmgiFeatures",
+            dependencies: [
+                .external(name: "Dependencies"),
+            ],
+            watchOS: true
+        ),
+        AmgiModule.target(
+            "TogetherKitTests",
+            package: "AmgiFeatures",
+            dependencies: [
+                .target(name: "TogetherKit"),
+            ],
+            tests: true
+        ),
         AmgiModule.target(
             "ReviewCore",
             package: "AmgiFeatures",
             dependencies: [
                 .target(name: "AppCore"),
+                .target(name: "TogetherKit"),
                 .project(target: "AnkiKit", path: .relativeToRoot(".")),
                 .project(target: "AnkiClients", path: .relativeToRoot(".")),
                 .project(target: "AnkiServices", path: .relativeToRoot(".")),
@@ -317,12 +336,30 @@ let project = AmgiModule.project(
                 .external(name: "Dependencies"),
             ]
         ),
+        // Study groups: sign-in, groups, leaderboards, shared decks, nudges.
+        AmgiModule.target(
+            "GroupsFeature",
+            package: "AmgiFeatures",
+            dependencies: [
+                .target(name: "AppCore"),
+                .target(name: "AppShared"),
+                .target(name: "TogetherKit"),
+                .project(target: "AnkiKit", path: .relativeToRoot(".")),
+                .project(target: "AnkiBackend", path: .relativeToRoot(".")),
+                .project(target: "AnkiClients", path: .relativeToRoot(".")),
+                .project(target: "AnkiServices", path: .relativeToRoot(".")),
+                .external(name: "Dependencies"),
+            ]
+        ),
         AmgiModule.target(
             "RootFeature",
             package: "AmgiFeatures",
             dependencies: [
                 .target(name: "AppCore"),
                 .target(name: "AppShared"),
+                .target(name: "GroupsFeature"),
+                .target(name: "TogetherKit"),
+                .project(target: "AnkiServices", path: .relativeToRoot(".")),
                 .target(name: "DecksFeature"),
                 .target(name: "ReaderFeature"),
                 .target(name: "ReviewFeature"),

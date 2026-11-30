@@ -236,6 +236,8 @@ public final class ReviewSession {
             + elapsed.components.attoseconds / 1_000_000_000_000_000
         let timeSpent = UInt32(min(max(elapsedMs, 0), Int64(UInt32.max)))
         let cardId = queued.card.id
+        let answeredCard = queued.card
+        let answeredNoteGUID = currentNote?.guid
         let states = queued.states
         let scheduler = self.scheduler
         let notes = self.notes
@@ -259,6 +261,8 @@ public final class ReviewSession {
                     }.value
 
                     answerError = nil
+                    recordTogetherAnswer(card: answeredCard, noteGUID: answeredNoteGUID, rating: rating,
+                                         timeSpentMs: timeSpent, answeredAt: .now)
                     sessionStats.reviewed += 1
                     if rating != .again { sessionStats.correct += 1 }
                     sessionStats.totalTimeMs += Int(timeSpent)
@@ -308,6 +312,7 @@ public final class ReviewSession {
                 // this screen (refreshAfterEdit) — decrementing regardless
                 // drove the counters below their true value, and negative.
                 if let last = lastRating {
+                    recordTogetherUndo()
                     sessionStats.reviewed = max(0, sessionStats.reviewed - 1)
                     if last != .again {
                         sessionStats.correct = max(0, sessionStats.correct - 1)
@@ -556,6 +561,7 @@ private extension ReviewSession {
         cardRendering: CardRenderingService
     ) async {
         guard let next = cardQueue.first else {
+            if !isFinished { flushTogether() }
             isFinished = true
             currentQueuedCard = nil
             currentNote = nil

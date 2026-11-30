@@ -8,6 +8,7 @@
 import AppCore
 import AnkiKit
 import DecksFeature
+import GroupsFeature
 import ReaderFeature
 import SettingsFeature
 import StatsFeature
@@ -35,7 +36,7 @@ struct MainTabView: View {
     @Environment(\.startSync) private var startSync
 
     private enum MainTab: Hashable {
-        case library, read, study, stats, settings
+        case library, read, study, groups, stats, settings
     }
 
     @State private var selection: MainTab = .library
@@ -63,6 +64,12 @@ struct MainTabView: View {
             Tab("Study", systemImage: "graduationcap", value: MainTab.study) {
                 NavigationStack {
                     StudyLandingView(onSelectDeck: onSelectStudyDeck)
+                }
+            }
+            // Study groups (Together)
+            Tab("Groups", systemImage: "person.3", value: MainTab.groups) {
+                NavigationStack {
+                    GroupsRootView()
                 }
             }
             // 4. Stats

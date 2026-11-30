@@ -1,0 +1,123 @@
+//
+//  TogetherSettingsView.swift
+//  GroupsFeature
+//
+//  Profile, privacy, notifications, sign-out and account deletion (the App
+//  Store requires deletion inside the app).
+//
+
+import SwiftUI
+import TogetherKit
+import UserNotifications
+
+struct TogetherSettingsView: View {
+    @Environment(TogetherSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var emoji = ""
+    @State private var shareStruggles = true
+    @State private var prefs = NotificationPrefs()
+    @State private var reminder = Date()
+    @State private var quietStart = Date()
+    @State private var quietEnd = Date()
+    @State private var loaded = false
+    @State private var message: String?
+    @State private var confirmDelete = false
+
+    var body: some View {
+        Form {
+            Section("Profile") {
+                TextField("Display name", text: $name)
+                TextField("Emoji", text: $emoji)
+                Toggle("Show groupmates which words I'm struggling with", isOn: $shareStruggles)
+            }
+            Section("Notifications") {
+                Toggle("Evening reminder if I haven't studied", isOn: bind(\.remindersEnabled))
+                DatePicker("Reminder time", selection: $reminder, displayedComponents: .hourAndMinute)
+                Toggle("Nudges from friends", isOn: bind(\.nudges))
+                Toggle("Cheers", isOn: bind(\.cheers))
+                Toggle("Friends' streaks and goals", isOn: bind(\.groupUpdates))
+                Toggle("Sunday recap", isOn: bind(\.weeklyRecap))
+            }
+            Section {
+                DatePicker("Quiet from", selection: $quietStart, displayedComponents: .hourAndMinute)
+                DatePicker("Until", selection: $quietEnd, displayedComponents: .hourAndMinute)
+            } header: { Text("Quiet hours") } footer: {
+                Text("Nudges and cheers wait until quiet hours end; reminders are skipped.")
+            }
+            Section {
+                Button("Save") { Task { await save() } }.disabled(!loaded)
+                if let message { Text(message).foregroundStyle(.secondary) }
+            }
+            Section {
+                Button("Sign out") { Task { await session.signOut(); dismiss() } }
+                Button("Delete my account", role: .destructive) { confirmDelete = true }
+            } footer: {
+                Text("Deleting removes your groups data, stats and reviews from the server. Your decks on this phone are untouched.")
+            }
+        }
+        .navigationTitle("Together")
+        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        .task { await load() }
+        .confirmationDialog("Delete your Together account?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) {
+                Task {
+                    do {
+                        try await TogetherAPI.shared.deleteAccount()
+                        await session.signOut(remote: false)
+                        dismiss()
+                    } catch { message = session.handle(error) }
+                }
+            }
+        }
+    }
+
+    private func bind(_ key: WritableKeyPath<NotificationPrefs, Bool?>) -> Binding<Bool> {
+        Binding(get: { prefs[keyPath: key] ?? true }, set: { prefs[keyPath: key] = $0 })
+    }
+
+    private static func date(_ hhmm: String?) -> Date {
+        let parts = (hhmm ?? "20:00").split(separator: ":").compactMap { Int($0) }
+        return Calendar.current.date(bySettingHour: parts.first ?? 20, minute: parts.count > 1 ? parts[1] : 0, second: 0, of: .now) ?? .now
+    }
+
+    private static func hhmm(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
+    private func load() async {
+        do {
+            async let me = TogetherAPI.shared.me()
+            async let p = TogetherAPI.shared.notificationPrefs()
+            let u = try await me
+            session.update(u)
+            name = u.displayName
+            emoji = u.emoji
+            shareStruggles = u.shareStruggles ?? true
+            prefs = try await p
+            reminder = Self.date(prefs.reminderTime)
+            quietStart = Self.date(prefs.quietStart)
+            quietEnd = Self.date(prefs.quietEnd)
+            loaded = true
+        } catch { message = session.handle(error) }
+    }
+
+    private func save() async {
+        do {
+            let u = try await TogetherAPI.shared.updateMe(.init(
+                displayName: name, emoji: emoji, timezone: TimeZone.current.identifier, shareStruggles: shareStruggles
+            ))
+            session.update(u)
+            var p = prefs
+            p.reminderTime = Self.hhmm(reminder)
+            p.quietStart = Self.hhmm(quietStart)
+            p.quietEnd = Self.hhmm(quietEnd)
+            prefs = try await TogetherAPI.shared.updateNotificationPrefs(p)
+            if p.remindersEnabled != false || p.nudges != false {
+                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
+            }
+            message = "Saved"
+        } catch { message = session.handle(error) }
+    }
+}
