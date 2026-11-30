@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>TogetherAPIURL</key>
-	<string></string>
+	<string>$(TOGETHER_API_URL)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Lets the Groups tab reach the Mac mini over the LAN (http://192.168.x.x:8080) while testing. -->
@@ -11,7 +13,7 @@
 		<true/>
 	</dict>
 	<key>CFBundleDisplayName</key>
-	<string>Amgi</string>
+	<string>$(APP_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIconName</key>

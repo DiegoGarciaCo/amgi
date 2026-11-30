@@ -223,34 +223,35 @@ func (q *Queries) GroupFeed(ctx context.Context, arg GroupFeedParams) ([]GroupFe
 }
 
 const groupMembersFull = `-- name: GroupMembersFull :many
-SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap, u.notify_tips, m.role, m.joined_at FROM group_members m
+SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap, u.notify_tips, u.terms_accepted_at, m.role, m.joined_at FROM group_members m
 JOIN users u ON u.id = m.user_id
 WHERE m.group_id = $1
 ORDER BY m.joined_at
 `
 
 type GroupMembersFullRow struct {
-	ID               uuid.UUID `json:"id"`
-	AppleSub         *string   `json:"apple_sub"`
-	DevKey           *string   `json:"dev_key"`
-	DisplayName      string    `json:"display_name"`
-	Emoji            string    `json:"emoji"`
-	Timezone         string    `json:"timezone"`
-	DayRolloverHour  int16     `json:"day_rollover_hour"`
-	CreatedAt        time.Time `json:"created_at"`
-	UpdatedAt        time.Time `json:"updated_at"`
-	ShareStruggles   bool      `json:"share_struggles"`
-	RemindersEnabled bool      `json:"reminders_enabled"`
-	ReminderMinute   int16     `json:"reminder_minute"`
-	QuietStartMinute int16     `json:"quiet_start_minute"`
-	QuietEndMinute   int16     `json:"quiet_end_minute"`
-	NotifyNudges     bool      `json:"notify_nudges"`
-	NotifyCheers     bool      `json:"notify_cheers"`
-	NotifyGroup      bool      `json:"notify_group"`
-	NotifyRecap      bool      `json:"notify_recap"`
-	NotifyTips       bool      `json:"notify_tips"`
-	Role             string    `json:"role"`
-	JoinedAt         time.Time `json:"joined_at"`
+	ID               uuid.UUID  `json:"id"`
+	AppleSub         *string    `json:"apple_sub"`
+	DevKey           *string    `json:"dev_key"`
+	DisplayName      string     `json:"display_name"`
+	Emoji            string     `json:"emoji"`
+	Timezone         string     `json:"timezone"`
+	DayRolloverHour  int16      `json:"day_rollover_hour"`
+	CreatedAt        time.Time  `json:"created_at"`
+	UpdatedAt        time.Time  `json:"updated_at"`
+	ShareStruggles   bool       `json:"share_struggles"`
+	RemindersEnabled bool       `json:"reminders_enabled"`
+	ReminderMinute   int16      `json:"reminder_minute"`
+	QuietStartMinute int16      `json:"quiet_start_minute"`
+	QuietEndMinute   int16      `json:"quiet_end_minute"`
+	NotifyNudges     bool       `json:"notify_nudges"`
+	NotifyCheers     bool       `json:"notify_cheers"`
+	NotifyGroup      bool       `json:"notify_group"`
+	NotifyRecap      bool       `json:"notify_recap"`
+	NotifyTips       bool       `json:"notify_tips"`
+	TermsAcceptedAt  *time.Time `json:"terms_accepted_at"`
+	Role             string     `json:"role"`
+	JoinedAt         time.Time  `json:"joined_at"`
 }
 
 func (q *Queries) GroupMembersFull(ctx context.Context, groupID uuid.UUID) ([]GroupMembersFullRow, error) {
@@ -282,6 +283,7 @@ func (q *Queries) GroupMembersFull(ctx context.Context, groupID uuid.UUID) ([]Gr
 			&i.NotifyGroup,
 			&i.NotifyRecap,
 			&i.NotifyTips,
+			&i.TermsAcceptedAt,
 			&i.Role,
 			&i.JoinedAt,
 		); err != nil {
@@ -462,7 +464,7 @@ func (q *Queries) RecapExists(ctx context.Context, arg RecapExistsParams) (bool,
 }
 
 const reminderCandidates = `-- name: ReminderCandidates :many
-SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap, u.notify_tips FROM users u
+SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap, u.notify_tips, u.terms_accepted_at FROM users u
 WHERE u.reminders_enabled AND EXISTS (SELECT 1 FROM devices d WHERE d.user_id = u.id)
 `
 
@@ -496,6 +498,7 @@ func (q *Queries) ReminderCandidates(ctx context.Context) ([]User, error) {
 			&i.NotifyGroup,
 			&i.NotifyRecap,
 			&i.NotifyTips,
+			&i.TermsAcceptedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -561,7 +564,7 @@ UPDATE users SET
     notify_recap       = COALESCE($8, notify_recap),
     notify_tips        = COALESCE($9, notify_tips)
 WHERE id = $10
-RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap, notify_tips
+RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap, notify_tips, terms_accepted_at
 `
 
 type UpdateNotificationPrefsParams struct {
@@ -611,6 +614,7 @@ func (q *Queries) UpdateNotificationPrefs(ctx context.Context, arg UpdateNotific
 		&i.NotifyGroup,
 		&i.NotifyRecap,
 		&i.NotifyTips,
+		&i.TermsAcceptedAt,
 	)
 	return i, err
 }

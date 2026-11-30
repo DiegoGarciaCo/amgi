@@ -167,3 +167,19 @@ make test-integration        # TEST_DATABASE_URL must point at a throwaway DB
   `DELETE /v1/tips/{tipID}`, `PUT /v1/tips/{tipID}/helpful`, `POST /v1/tips/{tipID}/report`,
   `GET|POST /v1/group-decks/{deckID}/help`, `POST /v1/help/{helpID}/resolve`,
   `GET /v1/groups/{id}/suggestions`, `GET /v1/me/blocks`, `PUT|DELETE /v1/blocks/{userID}`.
+
+## Phase 6 notes (App Store, branch `together-phase-6`)
+
+- Schema `00007_terms.sql`: `users.terms_accepted_at`. New accounts must send
+  `accept_terms: true` (`REQUIRE_TERMS`, default on) and, when `ORG_ACCESS_CODE` is set,
+  the code (case/space-insensitive, constant-time compare). Returning users need neither.
+  Posting (memory tricks, help requests) needs accepted terms (`help.ErrTermsFirst`, 403);
+  older accounts accept with `POST /v1/me/accept-terms`.
+- `internal/legal`: `/privacy`, `/terms`, `/support` rendered from embedded templates with
+  `APP_NAME`, `ORG_NAME`, `CONTACT_EMAIL`, `SOURCE_URL` (AGPL source link). Keep the privacy
+  page in step with what the server stores; bump `legal.Version` when the text changes.
+- `GET /v1/meta` (public): app/org name, contact email, policy URLs (built from the request
+  host / X-Forwarded-*), `access_code_required`. The code itself never leaves the server.
+- `internal/demo` + `worker demo seed|remove`: the App Review demo group (3 inert dev-key
+  members, 2 weeks of reviews, a shared deck's note list, tricks, a help request, goal and
+  target). Prints the invite code for the review notes. Seeding twice returns the same group.

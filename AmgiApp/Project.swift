@@ -29,6 +29,7 @@ let project = Project(
             resources: [
                 "Resources/Assets.xcassets",
                 "Resources/AppIcons/**",
+                "Resources/PrivacyInfo.xcprivacy",
                 .folderReference(path: "Resources/mathjax"),
                 .folderReference(path: "Resources/Review"),
                 .folderReference(path: "Resources/Fonts"),
@@ -42,8 +43,11 @@ let project = Project(
                 .target(name: "AmgiWidget"),
             ],
             settings: .settings(base: cxxSettings.merging([
-                "ASSETCATALOG_COMPILER_APPICON_NAME": "Dojang",
+                // Our own icon (Together.appiconset). Amgi's icons stay available as alternates.
+                "ASSETCATALOG_COMPILER_APPICON_NAME": "Together",
                 "ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES[sdk=iphone*]": "Handwritten DeepTeal Midnight Celadon Persimmon",
+                "APP_DISPLAY_NAME": .string(AppIdentity.displayName),
+                "TOGETHER_API_URL": .string(AppIdentity.togetherAPIURL),
             ]) { _, value in value })
         ),
         .target(
@@ -59,7 +63,8 @@ let project = Project(
                 .project(target: "WidgetFeature", path: .relativeToRoot("AmgiFeatures")),
                 .sdk(name: "WidgetKit", type: .framework),
                 .sdk(name: "SwiftUI", type: .framework),
-            ]
+            ],
+            settings: .settings(base: ["APP_DISPLAY_NAME": .string(AppIdentity.displayName)])
         ),
         .target(
             name: "AmgiWatchApp",
@@ -68,6 +73,7 @@ let project = Project(
             bundleId: AppIdentity.app + ".watch",
             deploymentTargets: .watchOS("11.0"),
             infoPlist: .extendingDefault(with: [
+                "CFBundleDisplayName": .string(AppIdentity.displayName),
                 "CFBundleShortVersionString": "$(MARKETING_VERSION)",
                 "CFBundleVersion": "$(CURRENT_PROJECT_VERSION)",
                 "WKCompanionAppBundleIdentifier": .string(AppIdentity.app),

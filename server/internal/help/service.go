@@ -126,7 +126,13 @@ func (s *Service) Tips(ctx context.Context, deckID, viewer uuid.UUID, guid strin
 
 // SaveTip posts (or edits) the author's memory trick for a word. A new trick
 // pings, privately, everyone in the group stuck on that word.
+// ErrTermsFirst: posting needs agreement to the community guidelines (App Review 1.2).
+var ErrTermsFirst = apperr.Forbidden("please agree to the community guidelines first")
+
 func (s *Service) SaveTip(ctx context.Context, deckID uuid.UUID, author database.User, guid, body string) (Tip, error) {
+	if author.TermsAcceptedAt == nil {
+		return Tip{}, ErrTermsFirst
+	}
 	d, _, err := s.Decks.Access(ctx, deckID, author.ID)
 	if err != nil {
 		return Tip{}, err

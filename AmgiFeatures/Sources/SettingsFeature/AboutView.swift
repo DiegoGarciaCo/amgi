@@ -7,6 +7,7 @@
 
 import SwiftUI
 import Theme
+import AppCore
 
 struct AboutView: View {
     private var appVersion: String {
@@ -18,7 +19,7 @@ struct AboutView: View {
 
     var body: some View {
         SettingsPage {
-            SettingsSectionHeader(title: "Amgi")
+            SettingsSectionHeader(title: "\(AppBrand.name)")
             SettingsGroup {
                 SettingsValueRow(
                     title: "Version",
@@ -64,8 +65,8 @@ struct AboutView: View {
                 }
                 .buttonStyle(.plain)
             }
-            SettingsFootnote("Amgi is free software under AGPL-3.0; the full source of every release is at github.com/antigluten/amgi. It uses the official Anki Rust backend, which remains the work of its authors.")
-            SettingsFootnote("Anki is a registered trademark of Ankitects Pty Ltd. Amgi is not affiliated with or endorsed by Ankitects.")
+            SettingsFootnote("\(AppBrand.name) is free software under AGPL-3.0. The full source of every release is at \(AppBrand.sourceURL). It is built on Amgi by antigluten (github.com/antigluten/amgi) and the official Anki Rust backend, which remain the work of their authors.")
+            SettingsFootnote("Anki is a registered trademark of Ankitects Pty Ltd. \(AppBrand.name) is not affiliated with or endorsed by Ankitects.")
         }
         .navigationTitle("About")
         .navigationBarTitleDisplayMode(.inline)

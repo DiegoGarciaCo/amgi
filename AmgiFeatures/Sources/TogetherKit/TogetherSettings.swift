@@ -16,11 +16,17 @@ package enum TogetherSettings {
     private static let keychainService = "together.session"
     private static let keychainAccount = "token"
 
+    /// The server built into this release (Info.plist `TogetherAPIURL`), if any.
+    package static var bundledServerURL: String? {
+        guard let s = Bundle.main.object(forInfoDictionaryKey: "TogetherAPIURL") as? String,
+              !s.isEmpty, !s.hasPrefix("$(") else { return nil }
+        return s
+    }
+
     /// Info.plist `TogetherAPIURL` is the default; Settings can override it.
     package static var serverURL: URL? {
         get {
-            let s = UserDefaults.standard.string(forKey: urlKey)
-                ?? (Bundle.main.object(forInfoDictionaryKey: "TogetherAPIURL") as? String)
+            let s = UserDefaults.standard.string(forKey: urlKey) ?? bundledServerURL
             guard var s, !s.isEmpty else { return nil }
             if !s.hasSuffix("/") { s += "/" }
             return URL(string: s)

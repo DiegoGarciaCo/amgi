@@ -15,6 +15,20 @@ package struct TogetherUser: Codable, Sendable, Equatable, Identifiable {
     package var timezone: String
     package var dayRolloverHour: Int
     package var shareStruggles: Bool?
+    package var termsAccepted: Bool?
+}
+
+/// Who runs the server, where its policies are, and whether sign-up needs a code.
+package struct ServerMeta: Codable, Sendable, Equatable {
+    package var appName: String
+    package var orgName: String
+    package var contactEmail: String
+    package var privacyUrl: String
+    package var termsUrl: String
+    package var supportUrl: String
+    package var sourceUrl: String
+    package var termsVersion: String
+    package var accessCodeRequired: Bool
 }
 
 package struct SignInResponse: Codable, Sendable {

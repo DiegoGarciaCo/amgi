@@ -8,6 +8,7 @@
 import WidgetKit
 public import SwiftUI
 import Theme
+import AppCore
 
 public struct AmgiWidget: Widget {
     let kind = "AmgiWidget"
@@ -22,7 +23,7 @@ public struct AmgiWidget: Widget {
         ) { entry in
             AmgiWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("Amgi")
+        .configurationDisplayName(AppBrand.name)
         .description("See your cards due today.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }

@@ -47,6 +47,9 @@ type Request struct {
 // words given, their current top struggles are used. Sharing them here is the
 // asker's choice, so it works even with word-level sharing off. Once a day per deck.
 func (s *Service) AskForHelp(ctx context.Context, deckID uuid.UUID, asker database.User, guids []string, message string) (Request, error) {
+	if asker.TermsAcceptedAt == nil {
+		return Request{}, ErrTermsFirst
+	}
 	d, _, err := s.Decks.Access(ctx, deckID, asker.ID)
 	if err != nil {
 		return Request{}, err

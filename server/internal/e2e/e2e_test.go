@@ -25,6 +25,7 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
+	"github.com/DiegoGarciaCo/amgi/server/internal/legal"
 	"github.com/DiegoGarciaCo/amgi/server/internal/push"
 	"github.com/DiegoGarciaCo/amgi/server/internal/push/pushtest"
 	schema "github.com/DiegoGarciaCo/amgi/server/sql"
@@ -104,6 +105,8 @@ func newWorld(t *testing.T) *world {
 		DevOK:        true,
 		DecksDir:     t.TempDir(),
 		DeckMaxBytes: 1 << 20,
+		RequireTerms: true,
+		Legal:        legal.Info{AppName: "Study Together", OrgName: "Grace Church", ContactEmail: "study@example.org", SourceURL: "https://github.com/x/y"},
 	})
 	return &world{opt: svc.Options(), svc: svc, apple: fake, push: apns}
 }
@@ -128,7 +131,7 @@ func (s *apiServer) signIn(key, name string) (string, string) {
 		} `json:"user"`
 	}
 	s.must(200, "POST", "/v1/auth/dev", "", map[string]any{
-		"dev_key": key, "display_name": name, "timezone": "America/Chicago",
+		"dev_key": key, "display_name": name, "timezone": "America/Chicago", "accept_terms": true,
 	}, &out)
 	return out.Token, out.User.ID
 }

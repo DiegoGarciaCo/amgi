@@ -4,11 +4,13 @@ package accounts
 
 import (
 	"context"
+	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -37,6 +39,12 @@ type Service struct {
 	Apple  Verifier // nil disables Apple sign-in
 	DevOK  bool     // accept dev keys (simulator, tests); never in production
 	Log    *slog.Logger
+
+	// Phase 6: new accounts must accept the terms (App Review, user content) and,
+	// when AccessCode is set, know the organization's access code (an unlisted
+	// app's link can travel; the code keeps the server to the church).
+	RequireTerms bool
+	AccessCode   string
 }
 
 // Profile is what the app sends when signing in or editing the profile.
@@ -45,8 +53,11 @@ type Profile struct {
 	Emoji       *string `json:"emoji"`
 	Timezone    *string `json:"timezone"`
 	Rollover    *int16  `json:"day_rollover_hour"`
-	// Phase 3: let groupmates see which words you're struggling with (default on).
+	// Phase 3: let groupmates see which words you're struggling with (opt-in since Phase 5).
 	ShareStruggles *bool `json:"share_struggles"`
+	// Phase 6, sign-in only: agreement to the terms, and the organization's access code.
+	AcceptTerms *bool   `json:"accept_terms"`
+	AccessCode  *string `json:"access_code"`
 }
 
 // SignInResult is a fresh session.
@@ -94,6 +105,9 @@ func (s *Service) signIn(ctx context.Context, find func(*database.Queries) (data
 		u, err := find(q)
 		switch {
 		case dbx.IsNoRows(err):
+			if err := s.checkNewAccount(p); err != nil {
+				return err
+			}
 			create.DisplayName, create.Emoji, create.Timezone, create.DayRolloverHour = "Me", "🙂", "America/Chicago", 4
 			if err := applyProfile(&create, p); err != nil {
 				return err
@@ -114,6 +128,11 @@ func (s *Service) signIn(ctx context.Context, find func(*database.Queries) (data
 				}
 			}
 		}
+		if p.AcceptTerms != nil && *p.AcceptTerms && u.TermsAcceptedAt == nil {
+			if u, err = q.AcceptTerms(ctx, u.ID); err != nil {
+				return err
+			}
+		}
 		token, hash := auth.NewSessionToken()
 		if len(device) > 80 {
 			device = device[:80]
@@ -127,6 +146,32 @@ func (s *Service) signIn(ctx context.Context, find func(*database.Queries) (data
 		return nil
 	})
 	return res, err
+}
+
+// checkNewAccount enforces the sign-up rules for a first sign-in.
+func (s *Service) checkNewAccount(p Profile) error {
+	if s.AccessCode != "" {
+		given := ""
+		if p.AccessCode != nil {
+			given = *p.AccessCode
+		}
+		if subtle.ConstantTimeCompare([]byte(normalizeCode(given)), []byte(normalizeCode(s.AccessCode))) != 1 {
+			return apperr.Forbidden("that access code isn't right; ask your group leader for it")
+		}
+	}
+	if s.RequireTerms && (p.AcceptTerms == nil || !*p.AcceptTerms) {
+		return apperr.BadRequest("please accept the terms and community guidelines to create an account")
+	}
+	return nil
+}
+
+func normalizeCode(c string) string {
+	return strings.ToUpper(strings.Join(strings.Fields(c), ""))
+}
+
+// AcceptTerms records agreement for an existing account.
+func (s *Service) AcceptTerms(ctx context.Context, userID uuid.UUID) (database.User, error) {
+	return s.DB.AcceptTerms(ctx, userID)
 }
 
 func applyProfile(c *database.CreateUserParams, p Profile) error {

@@ -158,7 +158,7 @@ struct SyncSettingsView: View {
             }
         }
         .padding(.top, AmgiSpacing.lg)
-        SettingsFootnote("Amgi works fully offline. Add a server only if you want to sync with AnkiWeb or a self-hosted instance.")
+        SettingsFootnote("\(AppBrand.name) works fully offline. Add a server only if you want to sync with AnkiWeb or a self-hosted instance.")
     }
 }
 

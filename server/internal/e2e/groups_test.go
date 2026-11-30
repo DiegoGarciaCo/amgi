@@ -36,6 +36,7 @@ func TestAppleSignIn(t *testing.T) {
 	}
 	api.must(200, "POST", "/v1/auth/apple", "", map[string]any{
 		"identity_token": tok, "display_name": "Diego", "timezone": "America/Chicago", "device_name": "iPhone",
+		"accept_terms": true,
 	}, &first)
 	if !first.IsNew || first.User.DisplayName != "Diego" || !strings.HasPrefix(first.Token, "tg_") {
 		t.Fatalf("first sign-in = %+v", first)

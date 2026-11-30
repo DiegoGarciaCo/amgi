@@ -36,6 +36,15 @@ type Config struct {
 
 	// Phase 5: extra words for the memory-trick content filter.
 	ModerationExtraTerms []string
+
+	// Phase 6 (App Store): who runs this server and how to reach them, shown on
+	// /privacy, /terms, /support and in the app; optional sign-up access code.
+	AppName      string
+	OrgName      string
+	ContactEmail string
+	SourceURL    string
+	AccessCode   string
+	RequireTerms bool
 }
 
 // LoadDotEnv loads .env from the working directory when present. Variables
@@ -72,6 +81,12 @@ func Load() (Config, error) {
 	c.APNsTeamID = os.Getenv("APNS_TEAM_ID")
 	c.APNsTopic = os.Getenv("APNS_TOPIC")
 	c.ModerationExtraTerms = splitList(os.Getenv("MODERATION_EXTRA_TERMS"))
+	c.AppName = getenv("APP_NAME", "Study Together")
+	c.OrgName = os.Getenv("ORG_NAME")
+	c.ContactEmail = os.Getenv("CONTACT_EMAIL")
+	c.SourceURL = getenv("SOURCE_URL", "https://github.com/DiegoGarciaCo/amgi")
+	c.AccessCode = strings.TrimSpace(os.Getenv("ORG_ACCESS_CODE"))
+	c.RequireTerms = getBool("REQUIRE_TERMS", true)
 	if c.APNsTopic == "" && len(c.AppleBundleIDs) > 0 {
 		c.APNsTopic = c.AppleBundleIDs[0]
 	}

@@ -19,7 +19,7 @@ accountable and help with the words someone keeps missing.
 | 4 | Group streak, weekly goal, nudges, cheers, reminders, Sunday recap, push | `together-phase-4` | Server done, tested |
 | iOS | Groups tab + review hook for phases 1-4 | `together-ios` | Written, **not yet built in Xcode** |
 | 5 | Pace check, deck updates, privacy-first defaults, memory tricks, help requests, rescue suggestions, report/block | `together-phase-5` | Server done, tested; iOS written, **not yet built** |
-| 6 | Privacy policy, App Store listing, TestFlight, review | — | Next |
+| 6 | App Store: rebrand, icon, privacy policy/terms/support pages, privacy manifest, terms + access code at sign-up, App Review demo group, submission guide | `together-phase-6` | Server done, tested; iOS written, **not yet built**. Follow `docs/APP_STORE.md` |
 
 ## First run on the Mac mini
 
@@ -52,16 +52,8 @@ accountable and help with the words someone keeps missing.
 - **Safety**: report (3 reports hide a trick, the group owner is alerted), block, owner
   removal, a word filter. These are what App Review guideline 1.2 asks for.
 
-## Phase 6 checklist (App Store)
+## Phase 6
 
-- Privacy policy page (what's collected: Apple sign-in ID, display name, study stats,
-  note IDs of reviewed cards, optional word-level data, push tokens; where it's stored:
-  your server; deletion: in-app). Host it (e.g. `https://api.yourdomain/privacy`).
-- App Store privacy "nutrition label" matching the policy.
-- Terms / community guidelines line for memory tricks (required with user content).
-- A contact method in the app for reports (an email in Together settings).
-- App name, icon, screenshots, description; age rating questionnaire (user content → 12+
-  is typical with moderation in place).
-- Demo account for App Review (enable a dev key only for the reviewer, or a test Apple ID)
-  and a reachable server.
-- TestFlight build with production APNs (`aps-environment` production in the archive).
+Everything to submit is in **`docs/APP_STORE.md`** (unlisted distribution, with the
+Custom App alternative). Before archiving, set `displayName`, `togetherAPIURL` and (if the
+church publishes it) `prefix` in `Tuist/ProjectDescriptionHelpers/AppIdentity.swift`.

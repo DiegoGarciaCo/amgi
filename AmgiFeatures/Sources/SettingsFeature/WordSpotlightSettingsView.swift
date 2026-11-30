@@ -34,8 +34,8 @@ package struct WordSpotlightSettingsView: View {
                 }
             }
             Section {
-                Text("Home Screen: touch and hold → Edit → Add Widget → Amgi → Word Spotlight.")
-                Text("Lock Screen: touch and hold → Customize → Lock Screen → Add Widgets → Amgi.")
+                Text("Home Screen: touch and hold → Edit → Add Widget → \(AppBrand.name) → Word Spotlight.")
+                Text("Lock Screen: touch and hold → Customize → Lock Screen → Add Widgets → \(AppBrand.name).")
             }
             .foregroundStyle(palette.textSecondary)
         }
@@ -180,7 +180,7 @@ package struct WordSpotlightSettingsView: View {
                 #endif
             }
         } footer: {
-            Text("Optional, silent reminders. Open Amgi at least every two weeks to prepare more words. Time-zone changes take effect next time you open the app.")
+            Text("Optional, silent reminders. Open \(AppBrand.name) at least every two weeks to prepare more words. Time-zone changes take effect next time you open the app.")
         }
     }
 
