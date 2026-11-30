@@ -22,14 +22,17 @@ extension ReviewSession {
         guard together.isLive, TogetherSettings.isSignedIn, let noteGUID, !noteGUID.isEmpty else { return }
         @Dependency(\.cardClient) var cards
         let kind = ReviewEvent.kind(queue: card.queue, type: card.type)
+        // Resolve the dependencies here: a detached task captures the wrappers'
+        // mutable storage and does not inherit the caller's dependency context.
+        let recorder = together, cardClient = cards
         Task.detached(priority: .utility) {
             // The interval after the answer: read the card back. Learning steps report 0.
             var interval = 0
-            if let after = try? await cards.fetchByNote(card.nid).first(where: { $0.id == card.id }),
+            if let after = try? await cardClient.fetchByNote(card.nid).first(where: { $0.id == card.id }),
                after.type == 2 /* review */ {
                 interval = max(Int(after.ivl), 0)
             }
-            await together.answered(ReviewEvent(
+            await recorder.answered(ReviewEvent(
                 reviewedAt: answeredAt,
                 localDay: TogetherSettings.studyDay(for: answeredAt),
                 noteGuid: noteGUID,
@@ -46,7 +49,8 @@ extension ReviewSession {
     func recordTogetherUndo() {
         @Dependency(\.togetherRecorder) var together
         guard together.isLive else { return }
-        Task.detached(priority: .utility) { await together.undid() }
+        let recorder = together
+        Task.detached(priority: .utility) { await recorder.undid() }
     }
 
     /// When a session ends: upload, with how much is still due across the collection.
@@ -54,9 +58,10 @@ extension ReviewSession {
         @Dependency(\.togetherRecorder) var together
         guard together.isLive, TogetherSettings.isSignedIn else { return }
         @Dependency(\.decksService) var decks
+        let recorder = together, deckService = decks
         Task.detached(priority: .utility) {
-            let remaining = (try? decks.fetchTree())?.reduce(0) { $0 + $1.counts.learnCount + $1.counts.reviewCount }
-            await together.flush(remaining)
+            let remaining = (try? deckService.fetchTree())?.reduce(0) { $0 + $1.counts.learnCount + $1.counts.reviewCount }
+            await recorder.flush(remaining)
         }
     }
 }
