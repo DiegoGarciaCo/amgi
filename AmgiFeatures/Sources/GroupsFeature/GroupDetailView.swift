@@ -83,12 +83,27 @@ struct GroupTodayView: View {
 
     @Environment(TogetherSession.self) private var session
     @State private var today: GroupToday?
+    @State private var suggestions: [HelpSuggestion] = []
     @State private var message: String?
     @State private var editingGoal = false
     @State private var goalText = ""
 
     var body: some View {
         List {
+            if !suggestions.isEmpty {
+                SwiftUI.Section("You could help") {
+                    ForEach(suggestions) { sug in
+                        NavigationLink {
+                            SuggestionWordsView(suggestion: sug)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(sug.person.emoji) \(sug.message)")
+                                Text(sug.deckName).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
             if let today {
                 SwiftUI.Section {
                     HStack {
@@ -180,7 +195,12 @@ struct GroupTodayView: View {
 
     private func load() async {
         await ReviewOutbox.shared.flush()
-        do { today = try await TogetherAPI.shared.today(groupID) } catch { message = session.handle(error) }
+        do {
+            async let t = TogetherAPI.shared.today(groupID)
+            async let sg = TogetherAPI.shared.suggestions(group: groupID)
+            today = try await t
+            suggestions = (try? await sg) ?? []
+        } catch { message = session.handle(error) }
     }
 
     private func nudge(_ m: MemberToday) async {
@@ -307,6 +327,9 @@ struct GroupFeedView: View {
         case "goal_reached": return "🎯 The group hit its weekly goal of \(data["goal"]?.int ?? 0) reviews"
         case "deck_added": return "\(name(i.actor)) shared the deck “\(data["name"]?.string ?? "")”"
         case "recap": return "📊 Weekly recap: \(data["total_reviews"]?.int ?? 0) reviews together"
+        case "deck_updated": return "📦 \(name(i.actor)) updated “\(data["name"]?.string ?? "")” (version \(data["version"]?.int ?? 0))"
+        case "tip": return "💡 \(name(i.actor)) shared a memory trick in \(data["deck"]?.string ?? "a deck")"
+        case "help_request": return "🙋 \(name(i.actor)) asked for help with \(data["words"]?.int ?? 0) words in \(data["deck"]?.string ?? "a deck")"
         default: return i.kind
         }
     }
@@ -325,5 +348,27 @@ struct GroupFeedView: View {
             reachedEnd = more.count < 50
             items.append(contentsOf: more)
         } catch { self.error = session.handle(error) }
+    }
+}
+
+
+/// The words behind one suggestion, each opening its memory tricks.
+struct SuggestionWordsView: View {
+    let suggestion: HelpSuggestion
+
+    var body: some View {
+        List {
+            Section {
+                Text(suggestion.message)
+            }
+            Section("Words you know well") {
+                ForEach(suggestion.words) { w in
+                    NavigationLink(w.label) {
+                        WordTipsView(deckID: suggestion.deckId, noteGUID: w.noteGuid, label: w.label)
+                    }
+                }
+            }
+        }
+        .navigationTitle("\(suggestion.person.emoji) \(suggestion.person.displayName)")
     }
 }

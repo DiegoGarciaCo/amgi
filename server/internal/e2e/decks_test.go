@@ -52,6 +52,18 @@ func TestGroupDecks(t *testing.T) {
 	api.must(200, "POST", "/v1/groups/join", maya, map[string]any{"code": g.InviteCode}, nil)
 	api.must(200, "POST", "/v1/groups/join", ben, map[string]any{"code": g.InviteCode}, nil)
 
+	// Word-level sharing is opt-in (Phase 5): new accounts start with it off.
+	var me struct {
+		ShareStruggles bool `json:"share_struggles"`
+	}
+	api.must(200, "GET", "/v1/me", diego, nil, &me)
+	if me.ShareStruggles {
+		t.Fatal("share_struggles should default to false")
+	}
+	for _, tok := range []string{diego, maya, ben} {
+		api.must(200, "PATCH", "/v1/me", tok, map[string]any{"share_struggles": true}, nil)
+	}
+
 	var deck struct {
 		ID        string `json:"id"`
 		NoteCount int    `json:"note_count"`

@@ -51,6 +51,10 @@ const (
 	KindCheer    Kind = "cheer"    // held
 	KindGroup    Kind = "group"    // friends' milestones, goal reached: dropped in quiet hours
 	KindRecap    Kind = "recap"    // held
+	// Phase 5: a memory trick on a word you're stuck on, or a help request you could answer.
+	KindTip Kind = "tip" // held
+	// Moderation alerts to group owners: never gated, held in quiet hours.
+	KindModeration Kind = "moderation"
 )
 
 func allowed(u database.User, k Kind) bool {
@@ -65,11 +69,15 @@ func allowed(u database.User, k Kind) bool {
 		return u.NotifyGroup
 	case KindRecap:
 		return u.NotifyRecap
+	case KindTip:
+		return u.NotifyTips
 	}
 	return true
 }
 
-func holdInQuiet(k Kind) bool { return k == KindNudge || k == KindCheer || k == KindRecap }
+func holdInQuiet(k Kind) bool {
+	return k == KindNudge || k == KindCheer || k == KindRecap || k == KindTip || k == KindModeration
+}
 
 func location(tz string) *time.Location {
 	if loc, err := time.LoadLocation(tz); err == nil {

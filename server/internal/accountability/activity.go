@@ -70,6 +70,35 @@ func (s *Service) OnDeckCreated(ctx context.Context, d database.GroupDeck, by uu
 	}
 }
 
+// OnDeckUpdated plugs into decks.Service: a new package version → feed + push
+// to everyone else in the group who has the deck (or anyone, if nobody installed yet).
+func (s *Service) OnDeckUpdated(ctx context.Context, d database.GroupDeck, by uuid.UUID) {
+	if d.Version <= 1 {
+		return // the first upload is "deck added", already in the feed
+	}
+	err := func() error {
+		key := fmt.Sprintf("deck_updated:%s:%d", d.ID, d.Version)
+		added, err := activity(ctx, s.DB, d.GroupID, &by, nil, "deck_updated",
+			map[string]any{"deck_id": d.ID, "name": d.Name, "version": d.Version}, key)
+		if err != nil || !added {
+			return err
+		}
+		g, err := s.DB.GetGroup(ctx, d.GroupID)
+		if err != nil {
+			return err
+		}
+		return s.notifyGroup(ctx, s.DB, g, by, Note{
+			Kind:  KindGroup,
+			Title: "📦 " + d.Name + " was updated",
+			Body:  "Open Groups to get the fixes. Your progress is kept.",
+			Data:  map[string]any{"group_id": g.ID.String(), "deck_id": d.ID.String()},
+		}, key)
+	}()
+	if err != nil {
+		s.Log.Warn("deck updated activity", "deck", d.ID, "err", err)
+	}
+}
+
 // ReviewHook (a reviews.Hook) turns uploads into feed items and group pushes:
 // clearing today's cards, streak milestones, and the weekly goal being reached.
 func (s *Service) ReviewHook(ctx context.Context, q *database.Queries, user database.User, changes []reviews.Change, _ []reviews.CardKey) error {
@@ -198,7 +227,7 @@ func userOf(m database.GroupMembersFullRow) database.User {
 		DayRolloverHour: m.DayRolloverHour, RemindersEnabled: m.RemindersEnabled, ReminderMinute: m.ReminderMinute,
 		QuietStartMinute: m.QuietStartMinute, QuietEndMinute: m.QuietEndMinute, NotifyNudges: m.NotifyNudges,
 		NotifyCheers: m.NotifyCheers, NotifyGroup: m.NotifyGroup, NotifyRecap: m.NotifyRecap,
-		ShareStruggles: m.ShareStruggles,
+		ShareStruggles: m.ShareStruggles, NotifyTips: m.NotifyTips,
 	}
 }
 
@@ -212,6 +241,16 @@ func (s *Service) pair(ctx context.Context, groupID uuid.UUID, from database.Use
 	}
 	if _, err := s.Groups.Role(ctx, groupID, to); err != nil {
 		return database.Group{}, database.User{}, apperr.NotFound("that person isn't in this group")
+	}
+	// Blocked either way: say nothing about who blocked whom.
+	for _, pr := range [][2]uuid.UUID{{to, from.ID}, {from.ID, to}} {
+		blocked, err := s.DB.IsBlocked(ctx, database.IsBlockedParams{BlockerID: pr[0], BlockedID: pr[1]})
+		if err != nil {
+			return database.Group{}, database.User{}, err
+		}
+		if blocked {
+			return database.Group{}, database.User{}, apperr.Forbidden("you can't send that to this person")
+		}
 	}
 	g, err := s.DB.GetGroup(ctx, groupID)
 	if err != nil {
@@ -326,7 +365,7 @@ func (s *Service) Feed(ctx context.Context, groupID, viewer uuid.UUID, before in
 		before = 1 << 62
 	}
 	limit = min(max(limit, 1), 100)
-	rows, err := s.DB.GroupFeed(ctx, database.GroupFeedParams{GroupID: groupID, BeforeID: before, MaxRows: int32(limit)})
+	rows, err := s.DB.GroupFeed(ctx, database.GroupFeedParams{GroupID: groupID, BeforeID: before, MaxRows: int32(limit), ViewerID: viewer})
 	if err != nil {
 		return nil, err
 	}

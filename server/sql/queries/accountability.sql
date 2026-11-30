@@ -7,7 +7,8 @@ UPDATE users SET
     notify_nudges      = COALESCE(sqlc.narg(notify_nudges), notify_nudges),
     notify_cheers      = COALESCE(sqlc.narg(notify_cheers), notify_cheers),
     notify_group       = COALESCE(sqlc.narg(notify_group), notify_group),
-    notify_recap       = COALESCE(sqlc.narg(notify_recap), notify_recap)
+    notify_recap       = COALESCE(sqlc.narg(notify_recap), notify_recap),
+    notify_tips        = COALESCE(sqlc.narg(notify_tips), notify_tips)
 WHERE id = @id
 RETURNING *;
 
@@ -62,6 +63,8 @@ FROM group_activity a
 LEFT JOIN users au ON au.id = a.actor_id
 LEFT JOIN users tu ON tu.id = a.target_id
 WHERE a.group_id = @group_id AND a.id < @before_id
+  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = @viewer_id
+                  AND (b.blocked_id = a.actor_id OR b.blocked_id = a.target_id))
 ORDER BY a.id DESC
 LIMIT @max_rows;
 

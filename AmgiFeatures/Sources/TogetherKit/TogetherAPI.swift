@@ -293,6 +293,76 @@ package struct TogetherAPI: Sendable {
         return (w.words, w.hidden ?? false)
     }
 
+    // MARK: - Phase 5: pace, updates, tips, help, blocks
+
+    private struct TargetBody: Encodable { var targetDate: String? }
+    private struct VersionBody: Encodable { var version: Int }
+    private struct TipBody: Encodable { var noteGuid: String; var body: String }
+    private struct HelpfulBody: Encodable { var helpful: Bool }
+    private struct Helpful: Decodable { var helpful: Int }
+    private struct ReasonBody: Encodable { var reason: String }
+    private struct Hidden: Decodable { var hidden: Bool }
+    private struct AskBody: Encodable { var noteGuids: [String]; var message: String }
+    private struct TipList: Decodable { var tips: [MemoryTip] }
+    private struct HelpList: Decodable { var requests: [HelpRequest] }
+    private struct SuggestionList: Decodable { var suggestions: [HelpSuggestion] }
+    private struct BlockList: Decodable { var blocked: [BlockedPerson] }
+
+    /// nil clears the group's "finish by" date. Encodes an explicit null so the server clears it.
+    package func setTarget(_ deck: UUID, date: Date?) async throws -> GroupDeckDetail {
+        let body: Data = date.map { Data("{\"target_date\":\"\(TogetherDay.string($0))\"}".utf8) } ?? Data("{\"target_date\":null}".utf8)
+        return try await send(request("PUT", "v1/group-decks/\(deck)/target", body: body))
+    }
+
+    package func markInstalled(_ deck: UUID, version: Int) async throws {
+        try await callNoContent("PUT", "v1/group-decks/\(deck)/installed", json: VersionBody(version: version))
+    }
+
+    private static func query(_ s: String) -> String {
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&=+#?/")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    package func tips(deck: UUID, guid: String) async throws -> [MemoryTip] {
+        try await call("GET", "v1/group-decks/\(deck)/tips?guid=\(Self.query(guid))", TipList.self).tips
+    }
+
+    package func saveTip(deck: UUID, guid: String, body: String) async throws -> MemoryTip {
+        try await call("PUT", "v1/group-decks/\(deck)/tips", json: TipBody(noteGuid: guid, body: body))
+    }
+
+    package func deleteTip(_ id: UUID) async throws { try await callNoContent("DELETE", "v1/tips/\(id)") }
+
+    package func setHelpful(_ id: UUID, _ on: Bool) async throws -> Int {
+        try await call("PUT", "v1/tips/\(id)/helpful", json: HelpfulBody(helpful: on), Helpful.self).helpful
+    }
+
+    package func report(tip id: UUID, reason: String) async throws -> Bool {
+        try await call("POST", "v1/tips/\(id)/report", json: ReasonBody(reason: reason), Hidden.self).hidden
+    }
+
+    /// Empty guids = "my current struggles".
+    package func askForHelp(deck: UUID, guids: [String] = [], message: String) async throws -> HelpRequest {
+        try await call("POST", "v1/group-decks/\(deck)/help", json: AskBody(noteGuids: guids, message: message))
+    }
+
+    package func openHelp(deck: UUID) async throws -> [HelpRequest] {
+        try await call("GET", "v1/group-decks/\(deck)/help", HelpList.self).requests
+    }
+
+    package func resolveHelp(_ id: UUID) async throws { try await callNoContent("POST", "v1/help/\(id)/resolve") }
+
+    package func suggestions(group: UUID) async throws -> [HelpSuggestion] {
+        try await call("GET", "v1/groups/\(group)/suggestions", SuggestionList.self).suggestions
+    }
+
+    package func blocked() async throws -> [BlockedPerson] { try await call("GET", "v1/me/blocks", BlockList.self).blocked }
+
+    package func block(_ user: UUID) async throws { try await callNoContent("PUT", "v1/blocks/\(user)") }
+
+    package func unblock(_ user: UUID) async throws { try await callNoContent("DELETE", "v1/blocks/\(user)") }
+
     // MARK: - Reviews
 
     package func upload(_ batch: ReviewBatch) async throws -> ReviewUploadResult {

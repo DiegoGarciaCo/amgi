@@ -33,6 +33,9 @@ type Config struct {
 	APNsKeyID  string
 	APNsTeamID string
 	APNsTopic  string // defaults to the first APPLE_BUNDLE_IDS entry
+
+	// Phase 5: extra words for the memory-trick content filter.
+	ModerationExtraTerms []string
 }
 
 // LoadDotEnv loads .env from the working directory when present. Variables
@@ -68,6 +71,7 @@ func Load() (Config, error) {
 	c.APNsKeyID = os.Getenv("APNS_KEY_ID")
 	c.APNsTeamID = os.Getenv("APNS_TEAM_ID")
 	c.APNsTopic = os.Getenv("APNS_TOPIC")
+	c.ModerationExtraTerms = splitList(os.Getenv("MODERATION_EXTRA_TERMS"))
 	if c.APNsTopic == "" && len(c.AppleBundleIDs) > 0 {
 		c.APNsTopic = c.AppleBundleIDs[0]
 	}

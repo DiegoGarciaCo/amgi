@@ -15,6 +15,8 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/decks"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
+	"github.com/DiegoGarciaCo/amgi/server/internal/help"
+	"github.com/DiegoGarciaCo/amgi/server/internal/moderation"
 	"github.com/DiegoGarciaCo/amgi/server/internal/push"
 	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
 	"github.com/DiegoGarciaCo/amgi/server/internal/stats"
@@ -27,6 +29,7 @@ type Deps struct {
 	DevOK        bool
 	DecksDir     string
 	DeckMaxBytes int64
+	ExtraTerms   []string // added to the content filter (MODERATION_EXTRA_TERMS)
 }
 
 // Services is the whole graph.
@@ -37,6 +40,7 @@ type Services struct {
 	Stats          *stats.Service
 	Decks          *decks.Service
 	Accountability *accountability.Service
+	Help           *help.Service
 }
 
 // New builds and connects every service.
@@ -53,8 +57,10 @@ func New(pool *pgxpool.Pool, log *slog.Logger, d Deps) *Services {
 	rev.Hooks = append(rev.Hooks, decks.CardHook, acc.ReviewHook)
 	grp.OnJoin, grp.OnLeave = acc.OnJoin, acc.OnLeave
 	dk.OnCreate = acc.OnDeckCreated
+	dk.OnPackage = acc.OnDeckUpdated
 	acct := &accounts.Service{Pool: pool, DB: database.New(pool), Groups: grp, Apple: d.Apple, DevOK: d.DevOK, Log: log}
-	return &Services{Accounts: acct, Groups: grp, Reviews: rev, Stats: st, Decks: dk, Accountability: acc}
+	hp := help.New(pool, grp, dk, acc, moderation.New(d.ExtraTerms), log)
+	return &Services{Accounts: acct, Groups: grp, Reviews: rev, Stats: st, Decks: dk, Accountability: acc, Help: hp}
 }
 
 // FromConfig builds the production graph from settings.
@@ -64,6 +70,7 @@ func FromConfig(pool *pgxpool.Pool, cfg config.Config, log *slog.Logger) (*Servi
 		DevOK:        cfg.AuthDevEnabled,
 		DecksDir:     cfg.DecksDir,
 		DeckMaxBytes: cfg.DeckMaxBytes,
+		ExtraTerms:   cfg.ModerationExtraTerms,
 	}
 	pc := push.Config{KeyP8: cfg.APNsKey, KeyID: cfg.APNsKeyID, TeamID: cfg.APNsTeamID, Topic: cfg.APNsTopic}
 	if pc.Enabled() {
@@ -82,6 +89,6 @@ func FromConfig(pool *pgxpool.Pool, cfg config.Config, log *slog.Logger) (*Servi
 func (s *Services) Options() handlers.Options {
 	return handlers.Options{
 		Accounts: s.Accounts, Groups: s.Groups, Reviews: s.Reviews, Stats: s.Stats,
-		Decks: s.Decks, Accountability: s.Accountability,
+		Decks: s.Decks, Accountability: s.Accountability, Help: s.Help,
 	}
 }

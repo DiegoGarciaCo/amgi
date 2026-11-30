@@ -23,13 +23,16 @@ struct TogetherSettingsView: View {
     @State private var loaded = false
     @State private var message: String?
     @State private var confirmDelete = false
+    @State private var blocked: [BlockedPerson] = []
 
     var body: some View {
         Form {
-            Section("Profile") {
+            Section {
                 TextField("Display name", text: $name)
                 TextField("Emoji", text: $emoji)
-                Toggle("Show groupmates which words I'm struggling with", isOn: $shareStruggles)
+                Toggle("Share word-level progress", isOn: $shareStruggles)
+            } footer: {
+                Text("Off by default. Your groups always see stats (streaks, reviews, how far you are). Turn this on to also show which words you know well and which you keep missing, so friends can help.")
             }
             Section("Notifications") {
                 Toggle("Evening reminder if I haven't studied", isOn: bind(\.remindersEnabled))
@@ -38,6 +41,7 @@ struct TogetherSettingsView: View {
                 Toggle("Cheers", isOn: bind(\.cheers))
                 Toggle("Friends' streaks and goals", isOn: bind(\.groupUpdates))
                 Toggle("Sunday recap", isOn: bind(\.weeklyRecap))
+                Toggle("Memory tricks and help requests", isOn: bind(\.tips))
             }
             Section {
                 DatePicker("Quiet from", selection: $quietStart, displayedComponents: .hourAndMinute)
@@ -48,6 +52,22 @@ struct TogetherSettingsView: View {
             Section {
                 Button("Save") { Task { await save() } }.disabled(!loaded)
                 if let message { Text(message).foregroundStyle(.secondary) }
+            }
+            if !blocked.isEmpty {
+                Section("Blocked") {
+                    ForEach(blocked) { p in
+                        HStack {
+                            Text("\(p.emoji) \(p.displayName)")
+                            Spacer()
+                            Button("Unblock") {
+                                Task {
+                                    try? await TogetherAPI.shared.unblock(p.userId)
+                                    blocked = (try? await TogetherAPI.shared.blocked()) ?? []
+                                }
+                            }
+                        }
+                    }
+                }
             }
             Section {
                 Button("Sign out") { Task { await session.signOut(); dismiss() } }
@@ -99,6 +119,7 @@ struct TogetherSettingsView: View {
             reminder = Self.date(prefs.reminderTime)
             quietStart = Self.date(prefs.quietStart)
             quietEnd = Self.date(prefs.quietEnd)
+            blocked = (try? await TogetherAPI.shared.blocked()) ?? []
             loaded = true
         } catch { message = session.handle(error) }
     }

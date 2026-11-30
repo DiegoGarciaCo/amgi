@@ -160,13 +160,16 @@ FROM group_activity a
 LEFT JOIN users au ON au.id = a.actor_id
 LEFT JOIN users tu ON tu.id = a.target_id
 WHERE a.group_id = $1 AND a.id < $2
+  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $3
+                  AND (b.blocked_id = a.actor_id OR b.blocked_id = a.target_id))
 ORDER BY a.id DESC
-LIMIT $3
+LIMIT $4
 `
 
 type GroupFeedParams struct {
 	GroupID  uuid.UUID `json:"group_id"`
 	BeforeID int64     `json:"before_id"`
+	ViewerID uuid.UUID `json:"viewer_id"`
 	MaxRows  int32     `json:"max_rows"`
 }
 
@@ -184,7 +187,12 @@ type GroupFeedRow struct {
 }
 
 func (q *Queries) GroupFeed(ctx context.Context, arg GroupFeedParams) ([]GroupFeedRow, error) {
-	rows, err := q.db.Query(ctx, groupFeed, arg.GroupID, arg.BeforeID, arg.MaxRows)
+	rows, err := q.db.Query(ctx, groupFeed,
+		arg.GroupID,
+		arg.BeforeID,
+		arg.ViewerID,
+		arg.MaxRows,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -215,7 +223,7 @@ func (q *Queries) GroupFeed(ctx context.Context, arg GroupFeedParams) ([]GroupFe
 }
 
 const groupMembersFull = `-- name: GroupMembersFull :many
-SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap, m.role, m.joined_at FROM group_members m
+SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap, u.notify_tips, m.role, m.joined_at FROM group_members m
 JOIN users u ON u.id = m.user_id
 WHERE m.group_id = $1
 ORDER BY m.joined_at
@@ -240,6 +248,7 @@ type GroupMembersFullRow struct {
 	NotifyCheers     bool      `json:"notify_cheers"`
 	NotifyGroup      bool      `json:"notify_group"`
 	NotifyRecap      bool      `json:"notify_recap"`
+	NotifyTips       bool      `json:"notify_tips"`
 	Role             string    `json:"role"`
 	JoinedAt         time.Time `json:"joined_at"`
 }
@@ -272,6 +281,7 @@ func (q *Queries) GroupMembersFull(ctx context.Context, groupID uuid.UUID) ([]Gr
 			&i.NotifyCheers,
 			&i.NotifyGroup,
 			&i.NotifyRecap,
+			&i.NotifyTips,
 			&i.Role,
 			&i.JoinedAt,
 		); err != nil {
@@ -452,7 +462,7 @@ func (q *Queries) RecapExists(ctx context.Context, arg RecapExistsParams) (bool,
 }
 
 const reminderCandidates = `-- name: ReminderCandidates :many
-SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap FROM users u
+SELECT u.id, u.apple_sub, u.dev_key, u.display_name, u.emoji, u.timezone, u.day_rollover_hour, u.created_at, u.updated_at, u.share_struggles, u.reminders_enabled, u.reminder_minute, u.quiet_start_minute, u.quiet_end_minute, u.notify_nudges, u.notify_cheers, u.notify_group, u.notify_recap, u.notify_tips FROM users u
 WHERE u.reminders_enabled AND EXISTS (SELECT 1 FROM devices d WHERE d.user_id = u.id)
 `
 
@@ -485,6 +495,7 @@ func (q *Queries) ReminderCandidates(ctx context.Context) ([]User, error) {
 			&i.NotifyCheers,
 			&i.NotifyGroup,
 			&i.NotifyRecap,
+			&i.NotifyTips,
 		); err != nil {
 			return nil, err
 		}
@@ -547,9 +558,10 @@ UPDATE users SET
     notify_nudges      = COALESCE($5, notify_nudges),
     notify_cheers      = COALESCE($6, notify_cheers),
     notify_group       = COALESCE($7, notify_group),
-    notify_recap       = COALESCE($8, notify_recap)
-WHERE id = $9
-RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap
+    notify_recap       = COALESCE($8, notify_recap),
+    notify_tips        = COALESCE($9, notify_tips)
+WHERE id = $10
+RETURNING id, apple_sub, dev_key, display_name, emoji, timezone, day_rollover_hour, created_at, updated_at, share_struggles, reminders_enabled, reminder_minute, quiet_start_minute, quiet_end_minute, notify_nudges, notify_cheers, notify_group, notify_recap, notify_tips
 `
 
 type UpdateNotificationPrefsParams struct {
@@ -561,6 +573,7 @@ type UpdateNotificationPrefsParams struct {
 	NotifyCheers     *bool     `json:"notify_cheers"`
 	NotifyGroup      *bool     `json:"notify_group"`
 	NotifyRecap      *bool     `json:"notify_recap"`
+	NotifyTips       *bool     `json:"notify_tips"`
 	ID               uuid.UUID `json:"id"`
 }
 
@@ -574,6 +587,7 @@ func (q *Queries) UpdateNotificationPrefs(ctx context.Context, arg UpdateNotific
 		arg.NotifyCheers,
 		arg.NotifyGroup,
 		arg.NotifyRecap,
+		arg.NotifyTips,
 		arg.ID,
 	)
 	var i User
@@ -596,6 +610,7 @@ func (q *Queries) UpdateNotificationPrefs(ctx context.Context, arg UpdateNotific
 		&i.NotifyCheers,
 		&i.NotifyGroup,
 		&i.NotifyRecap,
+		&i.NotifyTips,
 	)
 	return i, err
 }

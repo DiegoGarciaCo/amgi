@@ -130,3 +130,40 @@ make test-integration        # TEST_DATABASE_URL must point at a throwaway DB
 - Routes: `GET|PATCH /v1/me/notifications`, `PUT /v1/me/devices`, `DELETE /v1/me/devices/{token}`,
   `GET /v1/groups/{id}/{summary,feed,recap}`, `PUT /v1/groups/{id}/goal`,
   `POST /v1/groups/{id}/members/{userID}/{nudge,cheer}`.
+
+## Phase 5 notes (helping each other, branch `together-phase-5`)
+
+- Schema `00006_phase5_together.sql`: `users.share_struggles` now **defaults to false**
+  (privacy first; stats are always shared, word-level data only by opt-in or by posting
+  it yourself), `users.notify_tips`, `user_cards.first_reviewed_at` (backfilled),
+  `group_decks.target_date`, `group_deck_installs`, `deck_tips` (one per person per word,
+  `hidden`), `tip_votes`, `tip_reports`, `user_blocks`, `help_requests`; activity kinds
+  `deck_updated`, `tip`, `help_request`.
+- Privacy rules: group lists of struggling words and "knows it well" (`StrongMembers`)
+  only include people who share. Private pushes may use non-sharers' data because nothing
+  is shown to anyone else: `WordStrugglers` (a trick was posted for your word),
+  `StrongForWords` (someone asked for help with words you know). Feed items never carry
+  card text (tips and help requests say "in <deck>", not the word).
+- Pace (`decks.ComputePace`, pure + unit-tested): new cards/day over 14 days from
+  `first_reviewed_at`, projected finish (none past 5 years), optional group target →
+  `required_per_day` and `on_track`. Each member's "today" is their own study day.
+- Deck updates: an upload with a new sha256 bumps `version`, marks the uploader installed,
+  and `decks.OnPackage` → `accountability.OnDeckUpdated` (feed + push to the rest of the
+  group, once per version). Re-uploading identical bytes is a no-op. The app reports
+  `PUT …/installed {version}` after importing; `update_available` = installed > 0 and < version.
+- `internal/help`: tips (`Filter.Clean`, ≤500 chars, word must be in the deck; new tip →
+  private push to strugglers, not to anyone who blocked/was blocked by the author), helpful
+  votes (not on your own), reports (3 different reporters hide it; the group owner gets a
+  `moderation` push every time), deletion by author or group owner, help requests (≤10
+  words, defaults to your current struggles, once per deck per 20h, pings people strong on
+  those words or everyone if nobody is), suggestions (open requests you can answer, then
+  sharers stuck on words you know and haven't tipped).
+- Blocks: hide the blocked person's tips, help requests and feed items (as actor or target)
+  from the blocker; nudges and cheers fail with 403 in both directions; no notice is sent.
+- `internal/moderation`: small word filter (short terms whole-word, 5+ letters also inside
+  words, leetspeak undone); `MODERATION_EXTRA_TERMS` extends it.
+- Note GUIDs can contain `/ # ?`: word endpoints take them in the query (`?guid=`) or body.
+- Routes: `PUT /v1/group-decks/{deckID}/{target,installed}`, `GET|PUT …/tips`,
+  `DELETE /v1/tips/{tipID}`, `PUT /v1/tips/{tipID}/helpful`, `POST /v1/tips/{tipID}/report`,
+  `GET|POST /v1/group-decks/{deckID}/help`, `POST /v1/help/{helpID}/resolve`,
+  `GET /v1/groups/{id}/suggestions`, `GET /v1/me/blocks`, `PUT|DELETE /v1/blocks/{userID}`.

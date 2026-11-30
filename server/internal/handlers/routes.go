@@ -72,4 +72,22 @@ func (cfg *apiCfg) RegisterRoutes(mux *http.ServeMux) {
 		authed("POST /v1/groups/{id}/members/{userID}/nudge", cfg.HandleNudge)
 		authed("POST /v1/groups/{id}/members/{userID}/cheer", cfg.HandleCheer)
 	}
+
+	// ── Helping each other, pace, deck updates (Phase 5) ──────────────────────
+	if cfg.Help != nil && cfg.Decks != nil {
+		authed("PUT /v1/group-decks/{deckID}/target", cfg.HandleSetDeckTarget)
+		authed("PUT /v1/group-decks/{deckID}/installed", cfg.HandleMarkInstalled)
+		authed("GET /v1/group-decks/{deckID}/tips", cfg.HandleWordTips)
+		authed("PUT /v1/group-decks/{deckID}/tips", cfg.HandleSaveTip)
+		authed("DELETE /v1/tips/{tipID}", cfg.HandleDeleteTip)
+		authed("PUT /v1/tips/{tipID}/helpful", cfg.HandleTipHelpful)
+		authed("POST /v1/tips/{tipID}/report", cfg.HandleReportTip)
+		authed("GET /v1/group-decks/{deckID}/help", cfg.HandleOpenHelp)
+		authed("POST /v1/group-decks/{deckID}/help", cfg.HandleAskForHelp)
+		authed("POST /v1/help/{helpID}/resolve", cfg.HandleResolveHelp)
+		authed("GET /v1/groups/{id}/suggestions", cfg.HandleSuggestions)
+		authed("GET /v1/me/blocks", cfg.HandleListBlocks)
+		authed("PUT /v1/blocks/{userID}", cfg.HandleBlock)
+		authed("DELETE /v1/blocks/{userID}", cfg.HandleUnblock)
+	}
 }

@@ -184,6 +184,12 @@ package struct GroupDeck: Codable, Sendable, Identifiable, Hashable {
     package var packageSize: Int64?
     package var version: Int
     package var mySeenCards: Int?
+    // Phase 5
+    package var myInstalledVersion: Int?
+    package var targetDate: String?
+
+    /// A newer package than the one you imported is waiting.
+    package var updateAvailable: Bool { (myInstalledVersion ?? 0) > 0 && (myInstalledVersion ?? 0) < version && packageSize != nil }
 }
 
 package struct DeckMemberProgress: Codable, Sendable, Identifiable, Hashable {
@@ -198,8 +204,54 @@ package struct DeckMemberProgress: Codable, Sendable, Identifiable, Hashable {
     package var reviews7d: Int
     package var agains7d: Int
     package var started: Bool
+    // Phase 5
+    package var pace: DeckPace?
+    package var installedVersion: Int?
 
     package var id: UUID { userId }
+}
+
+/// "At this rate you'll finish the deck by March."
+package struct DeckPace: Codable, Sendable, Hashable {
+    package var newPerDay: Double
+    package var remaining: Int
+    package var projectedFinish: String?
+    package var daysToFinish: Int?
+    package var requiredPerDay: Double?
+    package var onTrack: Bool?
+    package var finished: Bool
+
+    /// One line for the deck screen.
+    package var summary: String {
+        if finished { return "Has seen every card 🎉" }
+        guard let projectedFinish, let date = TogetherDay.date(projectedFinish) else {
+            return newPerDay > 0 ? "At this pace it'll take years" : "No new cards in the last 2 weeks"
+        }
+        let rate = newPerDay >= 10 ? "\(Int(newPerDay.rounded()))" : String(format: "%.1f", newPerDay)
+        return "~\(rate) new/day · done by \(date.formatted(.dateTime.month(.abbreviated).day().year()))"
+    }
+}
+
+package enum TogetherDay {
+    /// Parses "2027-03-01" or a full RFC 3339 timestamp's date part.
+    package static func date(_ s: String) -> Date? {
+        let day = String(s.prefix(10))
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.date(from: day)
+    }
+
+    package static func string(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
 }
 
 package struct GroupDeckDetail: Codable, Sendable {
@@ -213,6 +265,10 @@ package struct GroupDeckDetail: Codable, Sendable {
     package var hasPackage: Bool
     package var canEdit: Bool
     package var members: [DeckMemberProgress]
+    // Phase 5
+    package var targetDate: String?
+    package var myInstalledVersion: Int?
+    package var updateAvailable: Bool?
 }
 
 package struct WordPerson: Codable, Sendable, Hashable, Identifiable {
@@ -228,6 +284,7 @@ package struct HardWord: Codable, Sendable, Identifiable, Hashable {
     package var agains: Int
     package var struggling: [WordPerson]
     package var strong: [WordPerson]
+    package var tips: Int?
     package var id: String { noteGuid }
 }
 
@@ -238,6 +295,7 @@ package struct Struggle: Codable, Sendable, Identifiable, Hashable {
     package var lapses: Int
     package var intervalDays: Int
     package var strong: [WordPerson]
+    package var tips: Int?
     package var id: String { noteGuid }
 }
 
@@ -250,15 +308,17 @@ package struct NotificationPrefs: Codable, Sendable, Equatable {
     package var cheers: Bool?
     package var groupUpdates: Bool?
     package var weeklyRecap: Bool?
+    package var tips: Bool?
 
     package init(
         remindersEnabled: Bool? = nil, reminderTime: String? = nil, quietStart: String? = nil,
         quietEnd: String? = nil, nudges: Bool? = nil, cheers: Bool? = nil,
-        groupUpdates: Bool? = nil, weeklyRecap: Bool? = nil
+        groupUpdates: Bool? = nil, weeklyRecap: Bool? = nil, tips: Bool? = nil
     ) {
         self.remindersEnabled = remindersEnabled; self.reminderTime = reminderTime
         self.quietStart = quietStart; self.quietEnd = quietEnd; self.nudges = nudges
         self.cheers = cheers; self.groupUpdates = groupUpdates; self.weeklyRecap = weeklyRecap
+        self.tips = tips
     }
 }
 
@@ -315,4 +375,61 @@ package struct DeckNote: Codable, Sendable {
 
 package enum CheerEmoji: String, CaseIterable, Sendable {
     case fire = "🔥", clap = "👏", muscle = "💪", party = "🎉", star = "⭐", heart = "❤️"
+}
+
+
+// MARK: - Phase 5: helping each other
+
+package struct TipPerson: Codable, Sendable, Hashable, Identifiable {
+    package var userId: UUID
+    package var displayName: String
+    package var emoji: String
+    package var id: UUID { userId }
+}
+
+package struct MemoryTip: Codable, Sendable, Identifiable, Hashable {
+    package var id: UUID
+    package var noteGuid: String
+    package var body: String
+    package var author: TipPerson
+    package var helpful: Int
+    package var iFoundHelpful: Bool
+    package var mine: Bool
+    package var canDelete: Bool
+}
+
+package struct HelpWord: Codable, Sendable, Identifiable, Hashable {
+    package var noteGuid: String
+    package var label: String
+    package var tips: Int
+    package var iKnowIt: Bool
+    package var iTipped: Bool?
+    package var id: String { noteGuid }
+}
+
+package struct HelpRequest: Codable, Sendable, Identifiable, Hashable {
+    package var id: UUID
+    package var from: TipPerson
+    package var message: String
+    package var words: [HelpWord]
+    package var mine: Bool
+    package var createdAt: Date
+}
+
+package struct HelpSuggestion: Codable, Sendable, Identifiable, Hashable {
+    package var kind: String // help | rescue
+    package var person: TipPerson
+    package var deckId: UUID
+    package var deckName: String
+    package var helpId: UUID?
+    package var words: [HelpWord]
+    package var message: String
+    package var id: String { "\(kind)-\(person.userId)-\(deckId)" }
+}
+
+package struct BlockedPerson: Codable, Sendable, Identifiable, Hashable {
+    package var userId: UUID
+    package var displayName: String
+    package var emoji: String
+    package var id: UUID { userId }
 }

@@ -11,6 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
+type DeckTip struct {
+	ID          uuid.UUID `json:"id"`
+	GroupDeckID uuid.UUID `json:"group_deck_id"`
+	NoteGuid    string    `json:"note_guid"`
+	AuthorID    uuid.UUID `json:"author_id"`
+	Body        string    `json:"body"`
+	Hidden      bool      `json:"hidden"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
 type Device struct {
 	ID          uuid.UUID `json:"id"`
 	UserID      uuid.UUID `json:"user_id"`
@@ -56,6 +67,14 @@ type GroupDeck struct {
 	Version       int32      `json:"version"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
+	TargetDate    *time.Time `json:"target_date"`
+}
+
+type GroupDeckInstall struct {
+	GroupDeckID uuid.UUID `json:"group_deck_id"`
+	UserID      uuid.UUID `json:"user_id"`
+	Version     int32     `json:"version"`
+	InstalledAt time.Time `json:"installed_at"`
 }
 
 type GroupDeckNote struct {
@@ -77,6 +96,16 @@ type GroupRecap struct {
 	WeekStart time.Time       `json:"week_start"`
 	Data      json.RawMessage `json:"data"`
 	CreatedAt time.Time       `json:"created_at"`
+}
+
+type HelpRequest struct {
+	ID          uuid.UUID  `json:"id"`
+	GroupDeckID uuid.UUID  `json:"group_deck_id"`
+	UserID      uuid.UUID  `json:"user_id"`
+	NoteGuids   []string   `json:"note_guids"`
+	Message     string     `json:"message"`
+	CreatedAt   time.Time  `json:"created_at"`
+	ResolvedAt  *time.Time `json:"resolved_at"`
 }
 
 type Notification struct {
@@ -121,6 +150,19 @@ type Session struct {
 	ExpiresAt  time.Time `json:"expires_at"`
 }
 
+type TipReport struct {
+	TipID      uuid.UUID `json:"tip_id"`
+	ReporterID uuid.UUID `json:"reporter_id"`
+	Reason     string    `json:"reason"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type TipVote struct {
+	TipID     uuid.UUID `json:"tip_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type User struct {
 	ID               uuid.UUID `json:"id"`
 	AppleSub         *string   `json:"apple_sub"`
@@ -140,18 +182,26 @@ type User struct {
 	NotifyCheers     bool      `json:"notify_cheers"`
 	NotifyGroup      bool      `json:"notify_group"`
 	NotifyRecap      bool      `json:"notify_recap"`
+	NotifyTips       bool      `json:"notify_tips"`
+}
+
+type UserBlock struct {
+	BlockerID uuid.UUID `json:"blocker_id"`
+	BlockedID uuid.UUID `json:"blocked_id"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type UserCard struct {
-	UserID         uuid.UUID `json:"user_id"`
-	NoteGuid       string    `json:"note_guid"`
-	CardOrd        int16     `json:"card_ord"`
-	Reviews        int32     `json:"reviews"`
-	Agains         int32     `json:"agains"`
-	Lapses         int32     `json:"lapses"`
-	LastRating     int16     `json:"last_rating"`
-	IntervalDays   int32     `json:"interval_days"`
-	LastReviewedAt time.Time `json:"last_reviewed_at"`
+	UserID          uuid.UUID `json:"user_id"`
+	NoteGuid        string    `json:"note_guid"`
+	CardOrd         int16     `json:"card_ord"`
+	Reviews         int32     `json:"reviews"`
+	Agains          int32     `json:"agains"`
+	Lapses          int32     `json:"lapses"`
+	LastRating      int16     `json:"last_rating"`
+	IntervalDays    int32     `json:"interval_days"`
+	LastReviewedAt  time.Time `json:"last_reviewed_at"`
+	FirstReviewedAt time.Time `json:"first_reviewed_at"`
 }
 
 type UserDay struct {

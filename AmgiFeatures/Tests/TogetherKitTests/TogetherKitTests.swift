@@ -37,4 +37,32 @@ import Testing
             #expect(json.contains(key))
         }
     }
+
+    @Test func paceSummary() throws {
+        let json = #"{"new_per_day":10,"remaining":900,"projected_finish":"2027-02-25","days_to_finish":90,"required_per_day":9.5,"on_track":true,"finished":false}"#
+        let dec = JSONDecoder()
+        dec.keyDecodingStrategy = .convertFromSnakeCase
+        let pace = try dec.decode(DeckPace.self, from: Data(json.utf8))
+        #expect(pace.onTrack == true)
+        #expect(pace.summary.hasPrefix("~10 new/day · done by"))
+        let idle = DeckPace(newPerDay: 0, remaining: 5, projectedFinish: nil, daysToFinish: nil, requiredPerDay: nil, onTrack: nil, finished: false)
+        #expect(idle.summary == "No new cards in the last 2 weeks")
+    }
+
+    @Test func dayHelpers() throws {
+        let d = try #require(TogetherDay.date("2030-01-01T00:00:00Z"))
+        #expect(TogetherDay.string(d) == "2030-01-01")
+    }
+
+    @Test func updateAvailableNeedsAnInstall() throws {
+        let dec = JSONDecoder()
+        dec.keyDecodingStrategy = .convertFromSnakeCase
+        func deck(_ installed: Int) throws -> GroupDeck {
+            let json = #"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","group_id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Hebrew","description":"","note_count":3,"card_count":6,"package_size":10,"version":2,"my_installed_version":"# + "\(installed)}"
+            return try dec.decode(GroupDeck.self, from: Data(json.utf8))
+        }
+        #expect(try deck(1).updateAvailable)
+        #expect(try !deck(2).updateAvailable)
+        #expect(try !deck(0).updateAvailable) // never imported: "Import", not "Update"
+    }
 }

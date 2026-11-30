@@ -25,6 +25,7 @@ import (
 
 	"github.com/DiegoGarciaCo/amgi/server/internal/apperr"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
+	"github.com/DiegoGarciaCo/amgi/server/internal/days"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
@@ -47,6 +48,8 @@ type Service struct {
 
 	// OnCreate runs after a deck is created (Phase 4: activity feed). nil is fine.
 	OnCreate func(ctx context.Context, d database.GroupDeck, by uuid.UUID)
+	// OnPackage runs after a package upload (Phase 5: "deck updated" feed + push). nil is fine.
+	OnPackage func(ctx context.Context, d database.GroupDeck, by uuid.UUID)
 }
 
 func New(pool *pgxpool.Pool, grp *groups.Service, dir string, maxBytes int64, log *slog.Logger) *Service {
@@ -86,6 +89,11 @@ func (s *Service) access(ctx context.Context, deckID, userID uuid.UUID) (databas
 		return d, "", apperr.NotFound("deck not found")
 	}
 	return d, role, err
+}
+
+// Access is access for other packages: the deck, the viewer's role in its group.
+func (s *Service) Access(ctx context.Context, deckID, userID uuid.UUID) (database.GroupDeck, string, error) {
+	return s.access(ctx, deckID, userID)
 }
 
 // canEdit: the person who added the deck, or the group owner.
@@ -237,9 +245,24 @@ func (s *Service) SavePackage(ctx context.Context, deckID, userID uuid.UUID, bod
 	if err := os.Rename(tmp.Name(), s.packagePath(deckID)); err != nil {
 		return d, err
 	}
-	return s.DB.SetGroupDeckPackage(ctx, database.SetGroupDeckPackageParams{
-		ID: deckID, PackageSize: &n, PackageSha256: ptr(hex.EncodeToString(h.Sum(nil))),
+	sum := hex.EncodeToString(h.Sum(nil))
+	if d.PackageSha256 != nil && *d.PackageSha256 == sum {
+		return d, nil // same file again: no new version, nobody is told to update
+	}
+	d, err = s.DB.SetGroupDeckPackage(ctx, database.SetGroupDeckPackageParams{
+		ID: deckID, PackageSize: &n, PackageSha256: &sum,
 	})
+	if err != nil {
+		return d, err
+	}
+	// The uploader already has this version.
+	if err := s.DB.UpsertInstall(ctx, database.UpsertInstallParams{GroupDeckID: deckID, UserID: userID, Version: d.Version}); err != nil {
+		return d, err
+	}
+	if s.OnPackage != nil {
+		s.OnPackage(ctx, d, userID)
+	}
+	return d, nil
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -336,6 +359,9 @@ type MemberProgress struct {
 	Reviews7d int32     `json:"reviews_7d"`
 	Agains7d  int32     `json:"agains_7d"`
 	Started   bool      `json:"started"`
+	// Phase 5: the pace check and which package version they imported (0 = not yet).
+	Pace             Pace  `json:"pace"`
+	InstalledVersion int32 `json:"installed_version"`
 }
 
 // Detail is a deck with everyone's progress.
@@ -344,6 +370,9 @@ type Detail struct {
 	HasPackage bool             `json:"has_package"`
 	CanEdit    bool             `json:"can_edit"`
 	Members    []MemberProgress `json:"members"`
+	// Phase 5: the viewer's imported version, and whether a newer one is waiting.
+	MyInstalledVersion int32 `json:"my_installed_version"`
+	UpdateAvailable    bool  `json:"update_available"`
 }
 
 // Detail returns the deck and every member's progress through it.
@@ -372,14 +401,37 @@ func (s *Service) Detail(ctx context.Context, deckID, userID uuid.UUID) (Detail,
 	for _, a := range recent {
 		act[a.UserID] = a
 	}
+	now := s.Now()
+	pace, err := s.DB.DeckPace(ctx, database.DeckPaceParams{GroupDeckID: deckID, GroupID: d.GroupID, Since: now.AddDate(0, 0, -PaceWindowDays)})
+	if err != nil {
+		return Detail{}, err
+	}
+	newSince := map[uuid.UUID]int32{}
+	for _, p := range pace {
+		newSince[p.UserID] = p.NewSince
+	}
+	installs, err := s.DB.DeckInstalls(ctx, deckID)
+	if err != nil {
+		return Detail{}, err
+	}
+	installed := map[uuid.UUID]int32{}
+	for _, i := range installs {
+		installed[i.UserID] = i.Version
+	}
 	out := Detail{GroupDeck: d, HasPackage: d.PackageSize != nil, CanEdit: canEdit(d, role, userID) == nil}
+	out.MyInstalledVersion = installed[userID]
+	out.UpdateAvailable = out.HasPackage && out.MyInstalledVersion > 0 && out.MyInstalledVersion < d.Version
 	for _, m := range members {
 		p, a := byUser[m.ID], act[m.ID]
+		unseen := max(d.CardCount-p.Seen, 0)
+		today := days.For(now, m.Timezone, int(m.Rollover))
 		out.Members = append(out.Members, MemberProgress{
 			UserID: m.ID, Name: m.Name, Emoji: m.Emoji,
 			Seen: p.Seen, Learning: p.Learning, Young: p.Young, Mature: p.Mature,
-			Unseen: max(d.CardCount-p.Seen, 0), Reviews7d: a.Reviews, Agains7d: a.Agains,
-			Started: p.Seen > 0,
+			Unseen: unseen, Reviews7d: a.Reviews, Agains7d: a.Agains,
+			Started:          p.Seen > 0,
+			Pace:             ComputePace(unseen, newSince[m.ID], PaceWindowDays, today, d.TargetDate),
+			InstalledVersion: installed[m.ID],
 		})
 	}
 	slices.SortStableFunc(out.Members, func(a, b MemberProgress) int {
@@ -406,6 +458,7 @@ type HardWord struct {
 	Struggling []Person `json:"struggling"`
 	// People who know it well: ask them for a memory trick.
 	Strong []Person `json:"strong"`
+	Tips   int32    `json:"tips"` // visible memory tricks for this word (Phase 5)
 }
 
 func windowDays(n int) int {
@@ -459,7 +512,7 @@ func (s *Service) HardWords(ctx context.Context, deckID, userID uuid.UUID, nDays
 	if len(words) > limit {
 		words = words[:limit]
 	}
-	if err := s.addStrong(ctx, d.GroupID, words, people); err != nil {
+	if err := s.addStrong(ctx, d.GroupID, deckID, userID, words, people); err != nil {
 		return nil, err
 	}
 	return words, nil
@@ -477,7 +530,7 @@ func (s *Service) people(ctx context.Context, groupID uuid.UUID) (map[uuid.UUID]
 	return out, nil
 }
 
-func (s *Service) addStrong(ctx context.Context, groupID uuid.UUID, words []HardWord, people map[uuid.UUID]Person) error {
+func (s *Service) addStrong(ctx context.Context, groupID, deckID, viewer uuid.UUID, words []HardWord, people map[uuid.UUID]Person) error {
 	if len(words) == 0 {
 		return nil
 	}
@@ -494,6 +547,13 @@ func (s *Service) addStrong(ctx context.Context, groupID uuid.UUID, words []Hard
 	strong, err := s.DB.StrongMembers(ctx, database.StrongMembersParams{GroupID: groupID, Guids: guids})
 	if err != nil {
 		return err
+	}
+	counts, err := s.DB.TipCounts(ctx, database.TipCountsParams{GroupDeckID: deckID, Guids: guids, ViewerID: viewer})
+	if err != nil {
+		return err
+	}
+	for _, c := range counts {
+		words[idx[c.NoteGuid]].Tips = c.Tips
 	}
 	for _, r := range strong {
 		if p, ok := people[r.UserID]; ok {
@@ -514,6 +574,7 @@ type Struggle struct {
 	Agains       int32    `json:"agains"`
 	Lapses       int32    `json:"lapses"`
 	IntervalDays int32    `json:"interval_days"`
+	Tips         int32    `json:"tips"`
 	Strong       []Person `json:"strong"`
 }
 
@@ -553,7 +614,7 @@ func (s *Service) MemberStruggles(ctx context.Context, deckID, viewer, target uu
 	for i, r := range rows {
 		words[i] = HardWord{NoteGUID: r.NoteGuid}
 	}
-	if err := s.addStrong(ctx, d.GroupID, words, people); err != nil {
+	if err := s.addStrong(ctx, d.GroupID, deckID, viewer, words, people); err != nil {
 		return nil, false, err
 	}
 	out := make([]Struggle, len(rows))
@@ -564,7 +625,7 @@ func (s *Service) MemberStruggles(ctx context.Context, deckID, viewer, target uu
 				strong = append(strong, p)
 			}
 		}
-		out[i] = Struggle{NoteGUID: r.NoteGuid, Label: r.Label, Agains: r.Agains, Lapses: r.Lapses, IntervalDays: r.IntervalDays, Strong: strong}
+		out[i] = Struggle{NoteGUID: r.NoteGuid, Label: r.Label, Agains: r.Agains, Lapses: r.Lapses, IntervalDays: r.IntervalDays, Strong: strong, Tips: words[i].Tips}
 	}
 	return out, false, nil
 }
