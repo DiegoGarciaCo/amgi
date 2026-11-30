@@ -10,6 +10,12 @@ let cxxSettings: SettingsDictionary = [
     "OTHER_SWIFT_FLAGS": "$(inherited) -cxx-interoperability-mode=default",
 ]
 
+// Free Apple IDs cannot provision App Groups, Sign in with Apple, Push or
+// Enhanced Security. The free entitlements are empty; AMGI_FREE_TIER also
+// removes those capabilities from the generated project.
+let appEntitlements = AmgiModule.freeTier ? "AmgiApp-Free.entitlements" : "AmgiApp.entitlements"
+let widgetEntitlements = AmgiModule.freeTier ? "AmgiWidget-Free.entitlements" : "AmgiWidget.entitlements"
+
 let project = Project(
     name: "AmgiApp",
     options: .options(
@@ -35,7 +41,7 @@ let project = Project(
                 .folderReference(path: "Resources/Fonts"),
                 .folderReference(path: "Resources/EPUBReader"),
             ],
-            entitlements: .file(path: "AmgiApp.entitlements"),
+            entitlements: .file(path: .relativeToManifest(appEntitlements)),
             dependencies: [
                 .project(target: "RootFeature", path: .relativeToRoot("AmgiFeatures")),
                 .project(target: "IntentsFeature", path: .relativeToRoot("AmgiFeatures")),
@@ -58,7 +64,7 @@ let project = Project(
             deploymentTargets: .iOS("18.0"),
             infoPlist: .file(path: "Sources/Widgets/Info.plist"),
             sources: ["Sources/Widgets/**"],
-            entitlements: .file(path: "AmgiWidget.entitlements"),
+            entitlements: .file(path: .relativeToManifest(widgetEntitlements)),
             dependencies: [
                 .project(target: "WidgetFeature", path: .relativeToRoot("AmgiFeatures")),
                 .sdk(name: "WidgetKit", type: .framework),

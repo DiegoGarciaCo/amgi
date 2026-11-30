@@ -44,7 +44,7 @@ services:
     volumes:
       - decks:/decks
     ports:
-      - "127.0.0.1:8080:8080"
+      - "${BIND_ADDR:-127.0.0.1}:8080:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -75,7 +75,7 @@ services:
     volumes:
       - anki-sync:/data
     ports:
-      - "127.0.0.1:8081:8080"
+      - "${BIND_ADDR:-127.0.0.1}:8081:8080"
 
   # Public HTTPS without opening router ports. In the Cloudflare dashboard, give the
   # tunnel two public hostnames: API_DOMAIN → http://api:8080, SYNC_DOMAIN → http://anki-sync:8080.

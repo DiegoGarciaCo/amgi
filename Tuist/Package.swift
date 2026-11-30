@@ -1,6 +1,21 @@
 // swift-tools-version: 6.2
 import PackageDescription
 
+#if TUIST
+import ProjectDescription
+
+// Several packages still declare iOS 13 / macOS 10.15, below the floor the
+// current SDK accepts, which fails the build. Raise every dependency target to
+// the oldest supported version; the app's own targets require iOS 18 anyway.
+let packageSettings = PackageSettings(
+    baseSettings: .settings(base: [
+        "IPHONEOS_DEPLOYMENT_TARGET": "15.0",
+        "MACOSX_DEPLOYMENT_TARGET": "12.0",
+        "WATCHOS_DEPLOYMENT_TARGET": "8.0",
+    ])
+)
+#endif
+
 // Local modules have their own Project.swift; only remote dependencies live here.
 let package = Package(
     name: "AmgiDependencies",

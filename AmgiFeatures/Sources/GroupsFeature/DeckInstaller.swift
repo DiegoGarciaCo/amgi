@@ -8,6 +8,7 @@
 //
 
 import AnkiBackend
+import AnkiClients
 import AnkiKit
 import AnkiServices
 import AppShared

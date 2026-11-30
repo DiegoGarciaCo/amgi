@@ -4,6 +4,10 @@
 FROM rust:1-alpine AS build
 ARG ANKI_VERSION=26.05
 RUN apk add --no-cache build-base protobuf protobuf-dev git
+# anki_proto's build script and anki's build script only agree on the descriptor
+# path with the old cargo build layout. Pin one absolute path, as
+# scripts/build-xcframework.sh does for the app's slice.
+ENV DESCRIPTORS_BIN=/tmp/anki_descriptors.bin
 RUN cargo install --locked --git https://github.com/ankitects/anki.git --tag ${ANKI_VERSION} \
       --root /out anki-sync-server
 

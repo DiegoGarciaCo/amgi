@@ -165,6 +165,13 @@ struct TogetherSignInView: View {
                 PolicyLinks()
             }
             Section {
+                #if AMGI_FREE_TIER
+                TextField("Dev key", text: $devKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Sign in") { Task { await devSignIn() } }
+                    .disabled(!ready || devKey.isEmpty)
+                #else
                 SignInWithAppleButton(.signIn) { request in
                     saveURL()
                     request.requestedScopes = [.fullName]
@@ -175,10 +182,15 @@ struct TogetherSignInView: View {
                 .frame(height: 48)
                 .disabled(!ready)
                 .opacity(ready ? 1 : 0.5)
+                #endif
             } footer: {
+                #if AMGI_FREE_TIER
+                Text("This build was made with a free Apple ID, so Sign in with Apple and push are off. Enter the dev key your server allows (AUTH_DEV_ENABLED=true). Your decks stay on your phone; groups see your study stats only.")
+                #else
                 Text("Your decks stay on your phone. Groups see your study stats only. Sharing which words you know and miss is off until you turn it on.")
+                #endif
             }
-            #if DEBUG
+            #if DEBUG && !AMGI_FREE_TIER
             Section("Simulator sign-in (server needs AUTH_DEV_ENABLED)") {
                 TextField("Dev key", text: $devKey).textInputAutocapitalization(.never)
                 Button("Sign in with dev key") { Task { await devSignIn() } }

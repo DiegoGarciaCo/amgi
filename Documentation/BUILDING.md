@@ -52,6 +52,40 @@ mise exec -- tuist generate --path AmgiApp --no-open
 open AmgiApp/AmgiApp.xcworkspace         # 4. build and run (⌘R)
 ```
 
+### Free Apple ID (no paid developer account)
+
+App Groups, Sign in with Apple, Push Notifications and Enhanced Security need a
+paid Apple Developer Program membership. Generate the project with
+`AMGI_FREE_TIER=1` to leave those entitlements out, and install with a free
+Apple ID:
+
+```bash
+AMGI_FREE_TIER=1 mise exec -- tuist generate --path AmgiApp --no-open
+```
+
+The switch also defines `AMGI_FREE_TIER` for Swift, which hides the Sign in
+with Apple button and skips remote-notification registration. The Groups tab
+then signs in with a **dev key** against a server started with
+`AUTH_DEV_ENABLED=true`. The widget cannot read the app's collection without
+the App Group, so it stays empty in this mode.
+
+Free provisioning assigns the bundle ID to your personal team, and Apple does
+not reuse an identifier another team already registered. If Xcode refuses
+`com.diegogarciaco.together.app`, generate with a prefix you own:
+
+```bash
+AMGI_FREE_TIER=1 AMGI_BUNDLE_PREFIX=com.yourname.amgi mise exec -- tuist generate --path AmgiApp --no-open
+```
+
+The prefix only changes the generated project; the App Group strings above are
+for paid builds and stay untouched.
+
+The bundle prefix in `Tuist/ProjectDescriptionHelpers/AppIdentity.swift` and
+the App Group in both `.entitlements` files and
+`AmgiFeatures/Sources/AppCore/AppGroup.swift` /
+`AmgiUI/Sources/Theme/UserDefaults+AppGroup.swift` must be unique to your Apple
+account before a paid build. Change all of them together.
+
 Step 1 cross-compiles for iOS device, iOS simulator and watchOS simulator, then
 packages the three slices. The first run takes several minutes; later runs are
 incremental.

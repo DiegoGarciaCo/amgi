@@ -8,6 +8,7 @@
 //  the background, with today's remaining-due count.
 //
 
+import AnkiKit
 import AnkiServices
 import Dependencies
 import GroupsFeature
@@ -23,7 +24,10 @@ public final class TogetherAppDelegate: NSObject, UIApplicationDelegate, UNUserN
     ) -> Bool {
         UNUserNotificationCenter.current().delegate = self
         // Registering is silent; the permission prompt comes from Together settings.
+        // A free Apple ID cannot provision aps-environment, so skip it there.
+        #if !AMGI_FREE_TIER
         application.registerForRemoteNotifications()
+        #endif
         NotificationCenter.default.addObserver(
             forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main
         ) { _ in
