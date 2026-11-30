@@ -1,0 +1,40 @@
+// Package handlers is the HTTP surface of the Together API. It follows the same
+// shape as the realEstateAutomations API: one apiCfg dependency container,
+// RegisterRoutes for the whole surface, and one file per resource plus shared
+// middleware/responses/errors helpers.
+package handlers
+
+import (
+	"log/slog"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/DiegoGarciaCo/amgi/server/internal/database"
+)
+
+// maxBody caps every JSON request body.
+const maxBody = 1 << 20
+
+// Options carries the services the HTTP layer needs. nil values disable the
+// corresponding routes.
+type Options struct{}
+
+// apiCfg is the dependency container every handler and middleware hangs off.
+type apiCfg struct {
+	Pool *pgxpool.Pool
+	DB   *database.Queries
+
+	log *slog.Logger
+}
+
+// New builds the API from the shared pool and its generated queries.
+func New(pool *pgxpool.Pool, db *database.Queries, log *slog.Logger, opt Options) *apiCfg {
+	if log == nil {
+		log = slog.Default()
+	}
+	return &apiCfg{
+		Pool: pool,
+		DB:   db,
+		log:  log,
+	}
+}

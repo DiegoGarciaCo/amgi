@@ -1,0 +1,57 @@
+name: server
+
+on:
+  push:
+    branches: [main]
+    paths: ["server/**", ".github/workflows/server.yml"]
+  pull_request:
+    paths: ["server/**", ".github/workflows/server.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: together
+          POSTGRES_PASSWORD: together
+          POSTGRES_DB: together_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U together -d together_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://together:together@localhost:5432/together_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Install sqlc
+        run: |
+          curl -sSL https://github.com/sqlc-dev/sqlc/releases/download/v1.31.1/sqlc_1.31.1_linux_amd64.tar.gz | tar xz -C /usr/local/bin sqlc
+      - name: Verify modules
+        run: go mod verify
+      - name: sqlc generated code is up to date
+        run: sqlc diff
+      - name: Vet
+        run: go vet ./...
+      - name: Migrations apply, roll back and re-apply
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: |
+          go run ./cmd/migrate up
+          go run ./cmd/migrate down-to 0
+          go run ./cmd/migrate up
+      - name: Test (unit + end-to-end)
+        run: go test -race -count=1 ./...
+      - name: Build
+        run: CGO_ENABLED=0 go build -o bin/ ./cmd/...
