@@ -79,3 +79,21 @@ make test-integration        # TEST_DATABASE_URL must point at a throwaway DB
   reviews) | reviews | time | streak | retention; ties share a rank). Retention needs
   ≥10 review-queue answers. Each member's "today" is their own study day.
 - Routes: `POST /v1/reviews`, `GET /v1/me/stats?days=`, `GET /v1/groups/{id}/leaderboard`.
+
+## Phase 3 notes (shared group decks, branch `together-phase-3`)
+
+- Schema `00004_group_decks.sql`: `users.share_struggles` (default true), `user_cards`
+  (per-person card state rebuilt from events for touched notes by `decks.CardHook`, a
+  `reviews.Hook`), `group_decks` (.apkg on disk in `DECKS_DIR/<id>.apkg`, sha256, version
+  bumps per upload), `group_deck_notes` (GUID + plain-text label + card count).
+- Words are matched across phones by **note GUID**, which survives .apkg import, so no
+  deck-id mapping is needed and subdecks/renames don't matter.
+- `internal/decks`: any member adds a deck; the creator or group owner edits, uploads the
+  package (raw body, zip magic checked, `DECK_MAX_MB`, atomic rename, 30-minute deadline)
+  and the note list (`PUT …/notes`, ≤60k notes, labels stripped of HTML, 16 MB body cap).
+  Progress buckets: learning (interval 0), young (1-20), mature (21+).
+- Struggling = ≥2 "again" in the window (default 14 days, max 90), or ≥1 on a card already
+  lapsed 3+ times. "Strong" = every card of the note at 21+ days: who to ask for a trick.
+  Opted-out people are left out of group lists and their own list shows `hidden: true`.
+- Routes: `GET|POST /v1/groups/{id}/decks`, `GET|PATCH|DELETE /v1/group-decks/{deckID}`,
+  `PUT|GET …/package`, `PUT …/notes`, `GET …/hard-words`, `GET …/members/{userID}/struggling`.

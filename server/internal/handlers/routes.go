@@ -44,4 +44,18 @@ func (cfg *apiCfg) RegisterRoutes(mux *http.ServeMux) {
 		authed("GET /v1/me/stats", cfg.HandleMyStats)
 		authed("GET /v1/groups/{id}/leaderboard", cfg.HandleLeaderboard)
 	}
+
+	// ── Shared group decks (Phase 3) ──────────────────────────────────────────
+	if cfg.Decks != nil {
+		authed("GET /v1/groups/{id}/decks", cfg.HandleListDecks)
+		authed("POST /v1/groups/{id}/decks", cfg.HandleCreateDeck)
+		authed("GET /v1/group-decks/{deckID}", cfg.HandleGetDeck)
+		authed("PATCH /v1/group-decks/{deckID}", cfg.HandleUpdateDeck)
+		authed("DELETE /v1/group-decks/{deckID}", cfg.HandleDeleteDeck)
+		authed("PUT /v1/group-decks/{deckID}/package", cfg.HandleUploadPackage)
+		authed("GET /v1/group-decks/{deckID}/package", cfg.HandleDownloadPackage)
+		authed("PUT /v1/group-decks/{deckID}/notes", cfg.HandleSetNotes)
+		authed("GET /v1/group-decks/{deckID}/hard-words", cfg.HandleHardWords)
+		authed("GET /v1/group-decks/{deckID}/members/{userID}/struggling", cfg.HandleMemberStruggles)
+	}
 }

@@ -45,6 +45,8 @@ type Profile struct {
 	Emoji       *string `json:"emoji"`
 	Timezone    *string `json:"timezone"`
 	Rollover    *int16  `json:"day_rollover_hour"`
+	// Phase 3: let groupmates see which words you're struggling with (default on).
+	ShareStruggles *bool `json:"share_struggles"`
 }
 
 // SignInResult is a fresh session.
@@ -220,7 +222,11 @@ func (s *Service) Update(ctx context.Context, userID database.User, p Profile) (
 		}
 		up.DayRolloverHour = p.Rollover
 	}
-	return s.DB.UpdateUser(ctx, up)
+	u, err := s.DB.UpdateUser(ctx, up)
+	if err != nil || p.ShareStruggles == nil {
+		return u, err
+	}
+	return s.DB.SetShareStruggles(ctx, database.SetShareStrugglesParams{ID: u.ID, ShareStruggles: *p.ShareStruggles})
 }
 
 // Delete removes the account and everything hanging off it. Groups the person

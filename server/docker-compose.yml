@@ -40,6 +40,9 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-together}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-together}?sslmode=disable
       API_ADDR: ":8080"
+      DECKS_DIR: /decks
+    volumes:
+      - decks:/decks
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
@@ -87,4 +90,5 @@ services:
 
 volumes:
   pgdata:
+  decks:
   anki-sync:

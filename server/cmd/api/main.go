@@ -21,6 +21,7 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/config"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
+	"github.com/DiegoGarciaCo/amgi/server/internal/decks"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
 	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
@@ -58,11 +59,14 @@ func run(log *slog.Logger) error {
 		Apple: auth.NewAppleVerifier(cfg.AppleBundleIDs, cfg.AppleKeysURL),
 		DevOK: cfg.AuthDevEnabled,
 	}
+	rev := reviews.New(pool, log)
+	rev.Hooks = append(rev.Hooks, decks.CardHook)
 	api := handlers.New(pool, database.New(pool), log, handlers.Options{
 		Accounts: acct,
 		Groups:   grp,
-		Reviews:  reviews.New(pool, log),
+		Reviews:  rev,
 		Stats:    stats.New(pool, grp),
+		Decks:    decks.New(pool, grp, cfg.DecksDir, cfg.DeckMaxBytes, log),
 	})
 	mux := http.NewServeMux()
 	api.RegisterRoutes(mux)

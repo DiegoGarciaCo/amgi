@@ -24,6 +24,7 @@ import (
 	"github.com/DiegoGarciaCo/amgi/server/internal/auth/appletest"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
+	"github.com/DiegoGarciaCo/amgi/server/internal/decks"
 	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
 	"github.com/DiegoGarciaCo/amgi/server/internal/reviews"
@@ -100,8 +101,10 @@ func newWorld(t *testing.T) *world {
 		DevOK: true,
 	}
 	rev := reviews.New(pool, log)
+	rev.Hooks = append(rev.Hooks, decks.CardHook)
 	st := stats.New(pool, grp)
-	return &world{opt: handlers.Options{Accounts: acct, Groups: grp, Reviews: rev, Stats: st}, apple: fake}
+	dk := decks.New(pool, grp, t.TempDir(), 1<<20, log)
+	return &world{opt: handlers.Options{Accounts: acct, Groups: grp, Reviews: rev, Stats: st, Decks: dk}, apple: fake}
 }
 
 const testBundleID = "com.example.together"
