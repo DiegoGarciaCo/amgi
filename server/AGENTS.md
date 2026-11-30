@@ -43,3 +43,20 @@ go build ./... && go vet ./...
 sqlc diff
 make test-integration        # TEST_DATABASE_URL must point at a throwaway DB
 ```
+
+## Phase 1 notes (accounts + groups, branch `together-phase-1`)
+
+- Schema `00002_accounts_groups.sql`: `users` (apple_sub | dev_key, display name, emoji,
+  timezone, `day_rollover_hour`), `sessions` (SHA-256 of an opaque `tg_…` token, 180-day
+  sliding expiry), `groups` (8-char invite code without 0/O/1/I/L, group timezone),
+  `group_members` (owner|member). Caps: 50 members per group, 20 groups per person.
+- `internal/auth`: Apple identity tokens verified with stdlib RSA against Apple's JWKS
+  (cached; refetched on unknown kid at most once a minute). `appletest` = fake JWKS + minter.
+- `internal/accounts`: sign-in (Apple, or dev key when `AUTH_DEV_ENABLED`), token auth,
+  profile edits (IANA timezone validated), account deletion (App Store requirement).
+- `internal/groups`: owner leaving or deleting their account hands the group to the
+  longest-standing member; the last one out deletes it. Non-members get 404, not 403.
+- Service errors that users may see are `apperr.*`; handlers map them to statuses.
+- Routes: `POST /v1/auth/{apple,dev,signout}`, `GET|PATCH|DELETE /v1/me`,
+  `GET|POST /v1/groups`, `POST /v1/groups/join`, `GET|PATCH|DELETE /v1/groups/{id}`,
+  `POST /v1/groups/{id}/{leave,invite/rotate}`, `DELETE /v1/groups/{id}/members/{userID}`.

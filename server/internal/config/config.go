@@ -18,6 +18,11 @@ type Config struct {
 	// HTTP API
 	APIAddr       string
 	PublicBaseURL string // https://API_DOMAIN, used in invite links
+
+	// Sign in (Phase 1)
+	AppleBundleIDs []string // identity-token audiences; the app's bundle ID
+	AppleKeysURL   string
+	AuthDevEnabled bool // POST /v1/auth/dev: simulator and local testing only
 }
 
 // LoadDotEnv loads .env from the working directory when present. Variables
@@ -38,6 +43,10 @@ func Load() (Config, error) {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		APIAddr:       getenv("API_ADDR", ":8080"),
 		PublicBaseURL: strings.TrimRight(os.Getenv("PUBLIC_BASE_URL"), "/"),
+
+		AppleBundleIDs: splitList(getenv("APPLE_BUNDLE_IDS", "com.diegogarciaco.together.app")),
+		AppleKeysURL:   os.Getenv("APPLE_KEYS_URL"),
+		AuthDevEnabled: getBool("AUTH_DEV_ENABLED", false),
 	}
 	if c.DatabaseURL == "" {
 		return c, errors.New("DATABASE_URL is required")
@@ -99,6 +108,4 @@ func getBool(k string, def bool) bool {
 var (
 	_ = getInt
 	_ = getDuration
-	_ = splitList
-	_ = getBool
 )

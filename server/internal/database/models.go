@@ -3,3 +3,49 @@
 //   sqlc v1.31.1
 
 package database
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Group struct {
+	ID         uuid.UUID `json:"id"`
+	Name       string    `json:"name"`
+	Emoji      string    `json:"emoji"`
+	OwnerID    uuid.UUID `json:"owner_id"`
+	InviteCode string    `json:"invite_code"`
+	Timezone   string    `json:"timezone"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
+}
+
+type GroupMember struct {
+	GroupID  uuid.UUID `json:"group_id"`
+	UserID   uuid.UUID `json:"user_id"`
+	Role     string    `json:"role"`
+	JoinedAt time.Time `json:"joined_at"`
+}
+
+type Session struct {
+	ID         uuid.UUID `json:"id"`
+	UserID     uuid.UUID `json:"user_id"`
+	TokenHash  []byte    `json:"token_hash"`
+	DeviceName string    `json:"device_name"`
+	CreatedAt  time.Time `json:"created_at"`
+	LastUsedAt time.Time `json:"last_used_at"`
+	ExpiresAt  time.Time `json:"expires_at"`
+}
+
+type User struct {
+	ID              uuid.UUID `json:"id"`
+	AppleSub        *string   `json:"apple_sub"`
+	DevKey          *string   `json:"dev_key"`
+	DisplayName     string    `json:"display_name"`
+	Emoji           string    `json:"emoji"`
+	Timezone        string    `json:"timezone"`
+	DayRolloverHour int16     `json:"day_rollover_hour"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
+}

@@ -16,9 +16,12 @@ import (
 	"time"
 	_ "time/tzdata"
 
+	"github.com/DiegoGarciaCo/amgi/server/internal/accounts"
+	"github.com/DiegoGarciaCo/amgi/server/internal/auth"
 	"github.com/DiegoGarciaCo/amgi/server/internal/config"
 	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 	"github.com/DiegoGarciaCo/amgi/server/internal/dbx"
+	"github.com/DiegoGarciaCo/amgi/server/internal/groups"
 	"github.com/DiegoGarciaCo/amgi/server/internal/handlers"
 )
 
@@ -44,7 +47,16 @@ func run(log *slog.Logger) error {
 	}
 	defer pool.Close()
 
-	api := handlers.New(pool, database.New(pool), log, handlers.Options{})
+	if cfg.AuthDevEnabled {
+		log.Warn("AUTH_DEV_ENABLED is on: anyone can sign in with a dev key; never expose this server publicly")
+	}
+	grp := groups.New(pool, log)
+	acct := &accounts.Service{
+		Pool: pool, DB: database.New(pool), Groups: grp, Log: log,
+		Apple: auth.NewAppleVerifier(cfg.AppleBundleIDs, cfg.AppleKeysURL),
+		DevOK: cfg.AuthDevEnabled,
+	}
+	api := handlers.New(pool, database.New(pool), log, handlers.Options{Accounts: acct, Groups: grp})
 	mux := http.NewServeMux()
 	api.RegisterRoutes(mux)
 	handler := handlers.Chain(mux, api.RecoveryMiddleware, api.LoggerMiddleware)

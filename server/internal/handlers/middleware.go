@@ -4,9 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
+
+	"github.com/DiegoGarciaCo/amgi/server/internal/accounts"
+	"github.com/DiegoGarciaCo/amgi/server/internal/database"
 )
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -154,6 +159,34 @@ func (cfg *apiCfg) LoggerMiddleware(next http.Handler) http.Handler {
 			cfg.log.Info("request processed", fields...)
 		}
 	})
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Auth — a session token from POST /v1/auth/*, sent as "Authorization: Bearer".
+// ──────────────────────────────────────────────────────────────────────────────
+
+const userKey contextKey = "user"
+
+func (cfg *apiCfg) requireUser(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		u, err := cfg.Accounts.Authenticate(r.Context(), token)
+		if errors.Is(err, accounts.ErrUnauthorized) {
+			respondWithError(w, http.StatusUnauthorized, "sign in again")
+			return
+		}
+		if err != nil {
+			respondInternalError(w, r, err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), userKey, u)))
+	})
+}
+
+// currentUser is the signed-in user; only valid behind requireUser.
+func currentUser(r *http.Request) database.User {
+	u, _ := r.Context().Value(userKey).(database.User)
+	return u
 }
 
 func newRequestID() string {
