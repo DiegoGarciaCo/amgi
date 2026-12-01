@@ -13,6 +13,8 @@ struct AllBooksSection: View {
     let items: [BookCellItem]
     let bookForId: (String) -> ReaderBook?
     let progress: ReaderProgressCoordinator
+    /// Asks to delete an imported EPUB. Notes-backed books have no menu.
+    var onDelete: (ReaderBook) -> Void = { _ in }
 
     private let columns: [GridItem] = Array(
         repeating: GridItem(.flexible(minimum: 0, maximum: .infinity), spacing: 14, alignment: .top),
@@ -43,12 +45,24 @@ struct AllBooksSection: View {
                         }
                         .buttonStyle(.pressScale)
                         .matchedTransitionSource(id: item.id, in: coverTransition)
+                .contextMenu { deleteMenu(for: book) }
                     } else {
                         AllBooksCell(item: item)
                     }
                 }
             }
             .padding(.horizontal, 16)
+        }
+    }
+}
+
+extension AllBooksSection {
+    @ViewBuilder
+    func deleteMenu(for book: ReaderBook) -> some View {
+        if case .epub = book.source {
+            Button("Delete Book", systemImage: "trash", role: .destructive) {
+                onDelete(book)
+            }
         }
     }
 }

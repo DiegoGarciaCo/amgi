@@ -13,6 +13,8 @@ struct ContinueReadingSection: View {
     let items: [ContinueReadingItem]
     let bookForId: (String) -> ReaderBook?
     let progress: ReaderProgressCoordinator
+    /// Asks to delete an imported EPUB. Notes-backed books have no menu.
+    var onDelete: (ReaderBook) -> Void = { _ in }
 
     @Environment(\.palette) private var palette
     /// See `AllBooksSection` — the detail push grows from the tapped card.
@@ -38,6 +40,7 @@ struct ContinueReadingSection: View {
                                 }
                                 .buttonStyle(.pressScale)
                                 .matchedTransitionSource(id: item.id, in: coverTransition)
+                                .contextMenu { deleteMenu(for: book) }
                             } else {
                                 ContinueReadingCard(item: item)
                             }
@@ -55,5 +58,16 @@ struct ContinueReadingSection: View {
             .tracking(1.4)
             .foregroundStyle(palette.textSecondary)
             .padding(.horizontal, 16)
+    }
+}
+
+extension ContinueReadingSection {
+    @ViewBuilder
+    func deleteMenu(for book: ReaderBook) -> some View {
+        if case .epub = book.source {
+            Button("Delete Book", systemImage: "trash", role: .destructive) {
+                onDelete(book)
+            }
+        }
     }
 }
