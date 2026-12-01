@@ -130,6 +130,8 @@ package struct LookupPopupView: View {
     /// query result; each entry on the path renders as a pushed
     /// `LookupChildPane`. Native nav back-swipe pops one level.
     @State private var lookupPath: [LookupPathEntry] = []
+    /// Shows dictionary management when no dictionary is installed yet.
+    @State private var showDictionaries = false
 
     package var body: some View {
         NavigationStack(path: $lookupPath) {
@@ -179,6 +181,18 @@ package struct LookupPopupView: View {
                         }
                     )
                 }
+        }
+        .sheet(isPresented: $showDictionaries, onDismiss: {
+            Task { await performLookup() }
+        }) {
+            NavigationStack {
+                ReaderDictionarySettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { showDictionaries = false }
+                        }
+                    }
+            }
         }
         .presentationDetents(detents)
         .presentationDragIndicator(popupSwipeToDismiss ? .visible : .hidden)
@@ -254,10 +268,15 @@ package struct LookupPopupView: View {
                 }
             }
         } else if model.result?.isPlaceholder == true {
+            // `isPlaceholder` means no term dictionary is installed and
+            // enabled — the engine itself is live. Point at the fix.
             ContentUnavailableView {
-                Label("Engine not ready", systemImage: "hourglass")
+                Label("No dictionary installed", systemImage: "character.book.closed")
             } description: {
-                Text("Dictionary lookup engine is still a placeholder — full hoshidicts integration is pending.")
+                Text("Lookups need a Yomitan-format dictionary (.zip). Download one for your language, then import it here. It works offline after that.")
+            } actions: {
+                Button("Add a Dictionary") { showDictionaries = true }
+                    .buttonStyle(.borderedProminent)
             }
         } else {
             ContentUnavailableView.search(text: query)

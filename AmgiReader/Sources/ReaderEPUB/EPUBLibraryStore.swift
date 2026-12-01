@@ -24,10 +24,26 @@ public import Reader
 /// time. Parsed books are cached in-memory between calls.
 public actor EPUBLibraryStore {
 
-    public enum StoreError: Error, Sendable {
+    public enum StoreError: LocalizedError, Sendable {
         case bookNotFound
         case missingExtractedDirectory
         case importFailed(underlying: String)
+        /// The picked file lives in iCloud (or another provider) and could
+        /// not be downloaded — usually because the phone is offline.
+        case notDownloaded(name: String, underlying: String)
+
+        public var errorDescription: String? {
+            switch self {
+            case .bookNotFound:
+                return "That book is no longer in the library."
+            case .missingExtractedDirectory:
+                return "The book's files are missing. Try importing it again."
+            case let .importFailed(underlying):
+                return "This file couldn't be opened as an EPUB. \(underlying)"
+            case let .notDownloaded(name, underlying):
+                return "\u{201C}\(name)\u{201D} isn't downloaded to this iPhone. Connect to the internet (or open it once in the Files app) and try again. \(underlying)"
+            }
+        }
     }
 
     private let rootDirectory: URL
@@ -59,9 +75,16 @@ public actor EPUBLibraryStore {
         let needsScope = sourceURL.isFileURL && sourceURL.startAccessingSecurityScopedResource()
         defer { if needsScope { sourceURL.stopAccessingSecurityScopedResource() } }
 
+        // Copy the picked file into our own staging area first. A coordinated
+        // read makes iCloud / File Provider download the file if it is only a
+        // placeholder; a plain read fails on those (often while offline).
+        let staging = rootDirectory.appendingPathComponent(".staging-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try Self.coordinatedCopy(from: sourceURL, to: staging)
+
         let bookID: String
         do {
-            bookID = try EPUBBookParser.deriveBookID(forFileAt: sourceURL)
+            bookID = try EPUBBookParser.deriveBookID(forFileAt: staging)
         } catch {
             throw StoreError.importFailed(underlying: error.localizedDescription)
         }
@@ -69,17 +92,19 @@ public actor EPUBLibraryStore {
         let bookDir = rootDirectory.appendingPathComponent(bookID, isDirectory: true)
         try FileManager.default.createDirectory(at: bookDir, withIntermediateDirectories: true)
 
+        // `original.epub` is a zip file normally, or a folder for EPUBs
+        // exported from Apple Books. EPUBKit reads both.
         let copiedEPUB = bookDir.appendingPathComponent("original.epub")
         if FileManager.default.fileExists(atPath: copiedEPUB.path) {
             try? FileManager.default.removeItem(at: copiedEPUB)
         }
-        try FileManager.default.copyItem(at: sourceURL, to: copiedEPUB)
+        try FileManager.default.moveItem(at: staging, to: copiedEPUB)
 
         let parsed: ParsedEPUBBook
         do {
             parsed = try await parser.parse(fileURL: copiedEPUB)
         } catch {
-            throw StoreError.importFailed(underlying: String(describing: error))
+            throw StoreError.importFailed(underlying: error.localizedDescription)
         }
 
         var coverRelative: String?
@@ -194,6 +219,32 @@ public actor EPUBLibraryStore {
             return parsed.book
         } catch {
             return nil
+        }
+    }
+
+    /// Copy `source` to `destination` under an `NSFileCoordinator` read,
+    /// which downloads cloud placeholders and handles folder packages.
+    private static func coordinatedCopy(from source: URL, to destination: URL) throws {
+        let name = source.lastPathComponent
+        var coordinationError: NSError?
+        var copyError: (any Error)?
+        NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &coordinationError) { readURL in
+            do {
+                try FileManager.default.copyItem(at: readURL, to: destination)
+            } catch {
+                copyError = error
+            }
+        }
+        if let error = coordinationError ?? copyError {
+            let ns = error as NSError
+            let notLocal = (ns.domain == NSCocoaErrorDomain
+                && [NSFileReadNoSuchFileError, NSFileReadUnknownError, NSUbiquitousFileUnavailableError].contains(ns.code))
+                || ns.domain == NSURLErrorDomain
+                || ns.domain == "NSFileProviderErrorDomain"
+            if notLocal {
+                throw StoreError.notDownloaded(name: name, underlying: ns.localizedDescription)
+            }
+            throw StoreError.importFailed(underlying: ns.localizedDescription)
         }
     }
 
