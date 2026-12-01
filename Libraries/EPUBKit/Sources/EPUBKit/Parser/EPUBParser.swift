@@ -115,18 +115,25 @@ public final class EPUBParser: EPUBParserProtocol {
             metadata = getMetadata(from: contentService.metadata)
             delegate?.parser(self, didFinishParsing: metadata)
 
-            let tocId = spine.toc ?? manifest.items.first(where: { $0.value.mediaType == .opf2 })?.key
-
-            // STEP 4: Locate and parse table of contents using cross-references
-            // The spine's 'toc' attribute references a manifest item ID
-            // We use this to find the actual NCX file path in the manifest
-            // This two-step lookup is required by the EPUB specification
-            guard let toc = tocId, let fileName = manifest.items[toc]?.path else {
-                throw EPUBParserError.tableOfContentsMissing
+            // Table of contents, most specific source first: the spine's NCX
+            // reference, any NCX in the manifest, then the EPUB 3 navigation
+            // document (properties="nav"). Many EPUB 3 books ship only the
+            // nav document. A book whose TOC is missing or malformed still
+            // opens, with an empty TOC; chapters come from the spine.
+            let ncxID = manifest.items.first(where: { $0.value.mediaType == .opf2 })?.key
+            let navID = manifest.items.first(where: {
+                ($0.value.property ?? "").split(separator: " ").contains("nav")
+            })?.key
+            let candidates = [spine.toc, ncxID, navID].compactMap { $0 }
+            var parsedTOC: EPUBTableOfContents?
+            for id in candidates {
+                guard let fileName = manifest.items[id]?.path,
+                      let element = try? contentService.tableOfContents(fileName) else { continue }
+                parsedTOC = getTableOfContents(from: element)
+                break
             }
-            let tableOfContentsElement = try contentService.tableOfContents(fileName)
-
-            tableOfContents = getTableOfContents(from: tableOfContentsElement)
+            tableOfContents = parsedTOC
+                ?? EPUBTableOfContents(label: "", id: "0", item: nil, subTable: [])
             delegate?.parser(self, didFinishParsing: tableOfContents)
         } catch let error {
             // CRITICAL: Always notify delegate of failures for proper error handling
