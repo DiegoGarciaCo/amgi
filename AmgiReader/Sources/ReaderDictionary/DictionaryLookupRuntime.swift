@@ -154,6 +154,18 @@ actor DictionaryLookupRuntime {
             }
         }
 
+        // Pointed Hebrew (niqqud / cantillation) rarely matches dictionary
+        // headwords, which are usually unpointed. Try the bare consonants too.
+        let unpointed = Self.strippingHebrewPoints(trimmed)
+        if unpointed != trimmed {
+            let unpointedResults = performLookup(unpointed, maxResults: resolvedMaxResults, scanLength: resolvedScanLength)
+            if rawResults.isEmpty
+                || Self.lookupQualityScore(unpointedResults, query: unpointed)
+                    > Self.lookupQualityScore(rawResults, query: trimmed) {
+                rawResults = unpointedResults
+            }
+        }
+
         return DictionaryLookupResult(
             query: trimmed,
             entries: LookupRanking.rank(
@@ -163,6 +175,22 @@ actor DictionaryLookupRuntime {
             isPlaceholder: false,
             dictionaryStyles: loadStylesSync()
         )
+    }
+
+    /// Removes Hebrew cantillation marks and vowel points (U+0591–U+05C7,
+    /// except the maqaf/punctuation that sit in that range) so pointed
+    /// Biblical text can match unpointed headwords. Maqaf becomes a space.
+    static func strippingHebrewPoints(_ text: String) -> String {
+        var out = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            switch scalar.value {
+            case 0x05BE: out.append(" ")                  // maqaf
+            case 0x05C0, 0x05C3, 0x05C6: out.append(scalar) // paseq, sof pasuq, nun hafukha
+            case 0x0591...0x05C7: continue                  // accents + points
+            default: out.append(scalar)
+            }
+        }
+        return String(out)
     }
 
     private func enabledTermDictionaryOrder() -> [String: Int] {
