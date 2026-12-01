@@ -45,7 +45,7 @@ struct AllBooksSection: View {
                         }
                         .buttonStyle(.pressScale)
                         .matchedTransitionSource(id: item.id, in: coverTransition)
-                .contextMenu { deleteMenu(for: book) }
+                        .contextMenu { deleteMenu(for: book) }
                     } else {
                         AllBooksCell(item: item)
                     }
