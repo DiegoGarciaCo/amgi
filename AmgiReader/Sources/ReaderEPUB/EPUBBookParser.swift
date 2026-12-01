@@ -16,6 +16,8 @@ public enum EPUBParserError: LocalizedError, Sendable, Equatable {
     /// commonly this means the file is not a valid EPUB archive or the
     /// container/manifest is malformed.
     case cannotOpen
+    /// EPUBKit rejected the file; carries its reason.
+    case cannotOpenBecause(String)
     /// The EPUB parsed but its spine contained no usable items.
     case noSpine
     /// The publication metadata had no title; we refuse to create a
@@ -25,6 +27,7 @@ public enum EPUBParserError: LocalizedError, Sendable, Equatable {
     public var errorDescription: String? {
         switch self {
         case .cannotOpen: return "It isn't a valid EPUB archive (it may be damaged or DRM-protected)."
+        case let .cannotOpenBecause(reason): return "It isn't a readable EPUB (\(reason))."
         case .noSpine: return "The book has no readable chapters."
         case .noTitle: return "The book has no title in its metadata."
         }
@@ -48,11 +51,20 @@ public actor EPUBBookParser {
     /// point at files inside EPUBKit's extracted directory
     /// (`EPUBDocument.directory`) — callers must keep that directory
     /// alive for as long as they intend to read chapters.
-    public func parse(fileURL: URL) async throws -> ParsedEPUBBook {
-        guard let document = EPUBDocument(url: fileURL) else {
-            throw EPUBParserError.cannotOpen
+    /// - Parameter fallbackTitle: used when the metadata has no title
+    ///   (typically the picked file's name), so such books still import.
+    public func parse(fileURL: URL, fallbackTitle: String? = nil) async throws -> ParsedEPUBBook {
+        let document: EPUBDocument
+        do {
+            document = try EPUBParser().parse(documentAt: fileURL)
+        } catch {
+            // Keep EPUBKit's reason (unzip failed, container.xml missing, …)
+            // instead of collapsing everything into "cannot open".
+            throw EPUBParserError.cannotOpenBecause(error.localizedDescription)
         }
-        guard let title = document.title, !title.isEmpty else {
+        let metadataTitle = document.title?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallback = fallbackTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let title = [metadataTitle, fallback].compactMap({ $0 }).first(where: { !$0.isEmpty }) else {
             throw EPUBParserError.noTitle
         }
         guard !document.spine.items.isEmpty else {

@@ -102,7 +102,10 @@ public actor EPUBLibraryStore {
 
         let parsed: ParsedEPUBBook
         do {
-            parsed = try await parser.parse(fileURL: copiedEPUB)
+            parsed = try await parser.parse(
+                fileURL: copiedEPUB,
+                fallbackTitle: sourceURL.deletingPathExtension().lastPathComponent
+            )
         } catch {
             throw StoreError.importFailed(underlying: error.localizedDescription)
         }
@@ -213,7 +216,7 @@ public actor EPUBLibraryStore {
             .appendingPathComponent("original.epub")
         guard FileManager.default.fileExists(atPath: epubURL.path) else { return nil }
         do {
-            let parsed = try await parser.parse(fileURL: epubURL)
+            let parsed = try await parser.parse(fileURL: epubURL, fallbackTitle: entry.title)
             chapterURLCache[entry.bookID] = parsed.chapterContentURLs
             contentRootCache[entry.bookID] = parsed.contentDirectory
             return parsed.book
