@@ -85,7 +85,10 @@ services:
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+      # Only for running this stack on its own. On the Mac mini, realEstateAutomations' deploy.sh
+      # serves the API and sync server through the shared tunnel instead (leave this profile off).
+      # Not ":?": compose checks required variables even for services whose profile is off.
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on: [api, anki-sync]
 
 volumes:
