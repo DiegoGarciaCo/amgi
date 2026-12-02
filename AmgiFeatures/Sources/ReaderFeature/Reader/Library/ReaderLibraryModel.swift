@@ -133,6 +133,18 @@ final class ReaderLibraryModel {
         state = .loaded(data)
     }
 
+    /// Removes an imported EPUB (its files, cover and extracted chapters)
+    /// and reloads the shelf. Anki-note books are not deletable here.
+    func deleteBook(_ book: ReaderBook, searchText: String, sortMode: BookshelfSortMode) async {
+        guard case .epub = book.source else { return }
+        do {
+            try await epubLibraryClient.deleteBook(book.id)
+        } catch {
+            importError = error.localizedDescription
+        }
+        await reload(searchText: searchText, sortMode: sortMode)
+    }
+
     func importEPUBs(_ urls: [URL], searchText: String, sortMode: BookshelfSortMode) async {
         var succeeded = 0
         let epubLibraryClient = epubLibraryClient

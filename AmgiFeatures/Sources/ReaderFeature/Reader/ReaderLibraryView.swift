@@ -51,6 +51,7 @@ package struct ReaderLibraryView: View {
     @State private var searchText: String = ""
     @State private var isImporting: Bool = false
     @State private var showConfiguration: Bool = false
+    @State private var pendingDelete: ReaderBook?
     @FocusState private var searchFocused: Bool
 
     package init(refreshID: UUID? = nil) {
@@ -83,8 +84,24 @@ package struct ReaderLibraryView: View {
             progress: model.progress,
             onImport: { isImporting = true },
             onConfigure: { showConfiguration = true },
-            onRetry: { model.startReload(searchText: searchText, sortMode: sortMode) }
+            onRetry: { model.startReload(searchText: searchText, sortMode: sortMode) },
+            onDelete: { pendingDelete = $0 }
         )
+        .confirmationDialog(
+            "Delete \u{201C}\(pendingDelete?.title ?? "")\u{201D}?",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { book in
+            Button("Delete Book", role: .destructive) {
+                Task { await model.deleteBook(book, searchText: searchText, sortMode: sortMode) }
+            }
+        } message: { _ in
+            Text("The book is removed from this iPhone. Cards you made from it stay in your decks.")
+        }
         .navigationTitle("Library")
         .navigationBarTitleDisplayMode(.large)
         .toolbar { toolbarContent }
